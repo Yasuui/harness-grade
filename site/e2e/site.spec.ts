@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const SHA = "b".repeat(40);
 const FILES: Record<string, string> = {
-  "AGENTS.md": "Run `npm test`. The parser is in `src/parser.ts`.\nNever edit `src/generated-old.ts`.\n",
+  "AGENTS.md": "Run `npm test`. Read [the guide](docs/guide.md) and `src/parser.ts`.\n",
   "CLAUDE.md": "Read AGENTS.md first.\n",
   "package.json": '{"scripts":{"test":"node --test"}}',
   "src/index.ts": "",
@@ -46,7 +46,8 @@ test("grades a repository and links to the exact line", async ({ page }) => {
   await page.keyboard.press("Enter");
   const report = page.getByRole("region", { name: "Report for acme/widgets" });
   await expect(report).toBeVisible();
-  await expect(report).toContainText("src/parser.ts: not in the repository");
+  await expect(report).toContainText("docs/guide.md: not in the repository");
+  await expect(report).toContainText("1 more reference worth a look (not scored)");
   await expect(report).toContainText("Claude Code reads CLAUDE.md instead of AGENTS.md");
   await expect(report.getByRole("link", { name: "AGENTS.md:1" }).first()).toHaveAttribute("href", `https://github.com/acme/widgets/blob/${SHA}/AGENTS.md?plain=1#L1`);
   await expect(page).toHaveURL(/repo=acme%2Fwidgets/);

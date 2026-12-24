@@ -575,11 +575,13 @@
     "paths": {
       "ok": 62,
       "broken": 0,
+      "suspect": 0,
       "unchecked": 13
     },
     "commands": {
       "ok": 34,
       "broken": 0,
+      "suspect": 0,
       "unchecked": 15
     }
   },

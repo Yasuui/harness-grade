@@ -30,6 +30,8 @@ describe("paths", () => {
     ["a line number", "See `src/old.ts:12`.", "src/old.ts", "suspect"],
     ["a file to create", "Create `src/new-thing.ts` first.", "src/new-thing.ts", "unchecked"],
     ["a placeholder", "Copy `src/path/to/file.ts`.", "src/path/to/file.ts", "unchecked"],
+    ["a shouted placeholder", "Copy `src/YOUR_NAME.ts`.", "src/YOUR_NAME.ts", "unchecked"],
+    ["snake case, which is not a placeholder", "See `src/flow_engine.py`.", "src/flow_engine.py", "suspect"],
     ["an ignored folder", "Reports go to `docs/reports/a.html`.", "docs/reports/a.html", "unchecked"],
     ["a folder that is not here", "Branch from `origin/main`.", "origin/main", "unchecked"],
     ["a path in a named repository", "Update `Acme/secrets`: `src/keys.ts`.", "src/keys.ts", "unchecked"],

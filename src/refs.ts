@@ -32,7 +32,9 @@ const GENERATED = new Set([
   "dist", "build", "out", "node_modules", ".next", ".nuxt", "coverage", "target", "tmp", "temp", ".venv", "venv",
   "__pycache__", ".cache", "logs", "log", ".turbo", ".git", "artifacts", "output", "generated", "screenshots", "reports", "test-results", "playwright-report",
 ]);
-const PLACEHOLDER = /(^|[/._-])(path\/to|foo|bar|baz|qux|your|my|example|examples?-|some|xxx+|name|filename|new|xx|x)([/._-]|$)|YYYY|NNN|0000|[A-Z]{2,}_[A-Z]+|\.\.\./i;
+const PLACEHOLDER = /(^|[/._-])(path\/to|foo|bar|baz|qux|your|my|example|examples?-|some|xxx+|name|filename|new|xx|x)([/._-]|$)/i;
+/** YOUR_NAME and YYYY-MM are placeholders. snake_case is not, so this one minds the case. */
+const SHOUTED = /YYYY|NNN|0000|[A-Z]{2,}_[A-Z]+/;
 const HEDGED =
   /\b(create[sd]?|creating|add (a|an|new)|adding|generat\w+|writes? (to|a|an)|written to|output\w*|emit\w*|saved? (to|as|in)|e\.g\.|example|for instance|such as|new file|rename[sd]?|remov\w+|delet\w+|deprecated|legacy|former\w*|previous\w*|used to|no longer|(does|do|did) not exist|(doesn|don|didn)['’]t exist|must not exist|instead of|gitignored?|git-ignored|ignored|untracked|optional\w*|if (it is |it's )?(present|it exists|exists|available)|when present|would|private|locally|local-only)\b/i;
 /** Words that say the paths nearby belong to some other repository or package. */
@@ -42,6 +44,8 @@ const ELSEWHERE =
 const OWNER_BEFORE = /(\b[A-Z][\w.-]*['’]s|\b(in|from|of) (?!(?:the|this|our|a|an|each|file|files|folder|directory|dir|path|package|module|and|or|either|under|both|e\.g)\b)[\w@/]+-[\w@/-]+)\s*[("]?\s*$/;
 const EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".rs", ".go", ".md", ".mdx"];
 const SHELL = new Set(["", "bash", "sh", "shell", "zsh", "console", "terminal", "text", "fish"]);
+
+const isPlaceholder = (path: string) => PLACEHOLDER.test(path) || SHOUTED.test(path);
 
 function gitignoreNames(snapshot: Snapshot): Set<string> {
   const names = new Set<string>();
@@ -236,8 +240,8 @@ function judge(words: string[], tasks: Tasks, look: Look): Verdict {
   const script = runner ? rest.find((w) => !w.startsWith("-")) : /^\.?\.?\//.test(tool) || /^[\w.-]+\/.+\.(sh|py|m?js|ts|rb)$/.test(tool) ? tool : undefined;
   if (script !== undefined) {
     const candidate = pathCandidate(script);
-    if (!candidate || PLACEHOLDER.test(candidate) || (!candidate.includes("/") && !tool.startsWith("./"))) return { status: "unchecked" };
-    const status = lookUp(candidate, look, tool.startsWith("./"));
+    if (!candidate || isPlaceholder(candidate) || (!candidate.includes("/") && !tool.startsWith("./"))) return { status: "unchecked" };
+    const status = lookUp(candidate, look, false); // A missing one may be a binary that a build creates.
     return status === "broken" || status === "suspect" ? { status, why: `${candidate} is not in the repository` } : { status };
   }
 
@@ -313,7 +317,7 @@ export function checkFile(path: string, text: string, { tree, ignored, tasks }: 
     let now: string | null = null;
     if (status === "broken" || status === "suspect") {
       const close = `${lines[token.line - 2] ?? ""} ${lines[token.line - 1] ?? ""}`;
-      if (PLACEHOLDER.test(candidate) || (token.kind !== "link" && (HEDGED.test(close) || namesOtherRepo(around(lines, token.line), token.text, tree)))) status = "unchecked";
+      if (isPlaceholder(candidate) || (token.kind !== "link" && (HEDGED.test(close) || namesOtherRepo(around(lines, token.line), token.text, tree)))) status = "unchecked";
       else {
         now = movedTo(candidate, look.dir, tree);
         if (now) status = "broken";

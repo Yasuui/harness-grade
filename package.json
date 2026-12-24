@@ -22,7 +22,7 @@
     "prepare": "npm run build",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\"",
-    "verify": "npm run typecheck && npm test && npm run build && node dist/cli.js . --min 85",
+    "verify": "npm run typecheck && npm test && npm run build && node dist/cli.js . --min 95",
     "calibrate": "node scripts/calibrate.ts"
   },
   "devDependencies": {
