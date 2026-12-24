@@ -24,7 +24,8 @@
             "how": "entry",
             "lines": 561,
             "bytes": 33882,
-            "keptBytes": 33882
+            "keptBytes": 33882,
+            "keptLines": 561
           }
         ],
         "skipped": [],
@@ -168,7 +169,8 @@
             "how": "entry",
             "lines": 561,
             "bytes": 33882,
-            "keptBytes": 32768
+            "keptBytes": 32768,
+            "keptLines": 554
           }
         ],
         "skipped": [
@@ -280,7 +282,7 @@
         {
           "id": "true.paths",
           "earned": 1,
-          "note": "46 of 46 paths exist.",
+          "note": "45 of 45 paths exist.",
           "findings": []
         },
         {
@@ -354,7 +356,8 @@
             "how": "entry",
             "lines": 561,
             "bytes": 33882,
-            "keptBytes": 24000
+            "keptBytes": 24000,
+            "keptLines": 429
           }
         ],
         "skipped": [
@@ -466,13 +469,13 @@
         {
           "id": "true.paths",
           "earned": 1,
-          "note": "46 of 46 paths exist.",
+          "note": "37 of 37 paths exist.",
           "findings": []
         },
         {
           "id": "true.commands",
           "earned": 1,
-          "note": "32 of 32 commands exist.",
+          "note": "31 of 31 commands exist.",
           "findings": []
         },
         {

@@ -85,7 +85,8 @@ export async function collect(source: RepoSource): Promise<Snapshot> {
   let frontier = instructions.slice(0, MAX_FILES).filter((p) => /(AGENTS|CLAUDE|CLAUDE\.local|GEMINI)\.md$|^\.(claude|agents?)\/rules\//.test(p));
   for (let hop = 0; hop < 4 && frontier.length; hop++) {
     const next = new Set<string>();
-    for (const path of frontier) {
+    for (const linked of frontier) {
+      const path = follow(links, linked); // The text of a link is stored under the file it points at.
       const text = files.get(path);
       if (text === undefined) continue;
       for (const target of [...importsOf(path, text), ...includesOf(path, text)]) if (known.has(target) && !files.has(target) && !links.has(target)) next.add(target);
@@ -129,9 +130,13 @@ export function includesOf(path: string, text: string): string[] {
 }
 
 export function followLink(snapshot: Snapshot, path: string): string {
+  return follow(snapshot.links, path);
+}
+
+function follow(links: ReadonlyMap<string, string>, path: string): string {
   let at = path;
   for (let i = 0; i < 6; i++) {
-    const next = snapshot.links.get(at);
+    const next = links.get(at);
     if (next === undefined) return at;
     at = next;
   }

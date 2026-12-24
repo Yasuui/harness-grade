@@ -78,6 +78,8 @@ describe("commands", () => {
     ["yarn run eslint .", "yarn run eslint .", "unchecked"],
     ["yarn run docs:build", "yarn run docs:build", "broken"],
     ["go install x@latest", "go install x@latest", "unchecked"],
+    ["cargo install just", "cargo install just", "unchecked"],
+    ["go version", "go version", "unchecked"],
     ["go test ./...", "go test ./...", "broken"],
     ["make -j 4 build", "make -j 4 build", "ok"],
     ["npm run <name>", "npm run <name>", "unchecked"],

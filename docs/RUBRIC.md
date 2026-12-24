@@ -37,6 +37,8 @@ At the start of a session in the repository root. Read from the vendors' docs on
 | Limit | None. The docs advise under 200 lines | 32 KiB in total | 24,000 bytes per file |
 | Silently ignored | `AGENTS.md`, when a `CLAUDE.md` does not import it | `CLAUDE.md` | A rule file with no valid `trigger` |
 
+When a file is cut off, that agent is graded only on the lines it gets. A test command past the limit earns it nothing, and a dead link there costs it nothing. The size check still counts the whole file, so being cut off never raises a score.
+
 Sources: [Claude Code](https://code.claude.com/docs/en/memory), [Codex](https://developers.openai.com/codex/guides/agents-md), [Antigravity](https://antigravity.google/docs/rules).
 
 ## What it does not see

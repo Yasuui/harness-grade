@@ -29,6 +29,8 @@ export type LoadedFile = {
   bytes: number;
   /** Bytes of the file that the agent keeps. Lower than `bytes` when the agent cuts it off. */
   keptBytes: number;
+  /** Whole lines that the agent keeps. A line cut in the middle does not count. */
+  keptLines: number;
 };
 
 export type SkippedFile = {

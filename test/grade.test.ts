@@ -62,6 +62,22 @@ describe("grade", () => {
     assert.equal(await at(650), 0);
   });
 
+  it("grades each agent only on the lines it gets", async () => {
+    const tail = "Run `npm test` and `npm run lint`. Never edit `migrations/`. See [gone](docs/gone.md).";
+    const report = await gradeFiles({ ...GOOD, "AGENTS.md": `${`${"x".repeat(1023)}\n`.repeat(32)}${tail}\n` });
+    const earned = (id: "claude" | "codex", check: string) => agent(report, id).checks.find((c) => c.id === check)?.earned;
+    for (const check of ["verified.test", "verified.static", "guarded.stated"]) {
+      assert.equal(earned("codex", check), 0, check);
+      assert.equal(earned("claude", check), 1, check);
+    }
+    // The dead link is past the limit for Codex, so only the agent that sees it pays for it.
+    assert.deepEqual(report.findings.find((f) => f.title.startsWith("docs/gone.md"))?.agents, ["claude"]);
+    const long = await gradeFiles({ ...GOOD, "AGENTS.md": `${GOOD["AGENTS.md"]}${"A line of instructions that is long enough to matter.\n".repeat(550)}` });
+    assert.ok(agent(long, "antigravity").score <= agent(long, "claude").score, "being cut off never raises a score");
+    const codexOnly = await gradeFiles({ "AGENTS.md": `${`${"x".repeat(1023)}\n`.repeat(32)}${tail}\n` }, ["codex"]);
+    assert.ok(codexOnly.elsewhere.some((f) => f.title.startsWith("docs/gone.md")), "a break nobody loads is still shown");
+  });
+
   it("notices text that is loaded twice", async () => {
     const report = await gradeFiles({ ...GOOD, "CLAUDE.md": `${GOOD["AGENTS.md"]}\nOne extra line.`, ".claude/rules/copy.md": GOOD["AGENTS.md"] ?? "" });
     assert.ok(report.findings.some((f) => f.check === "lean.repeats"));

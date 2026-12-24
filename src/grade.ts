@@ -190,7 +190,12 @@ function gradeAgent(agent: AgentId, ctx: Context): AgentReport {
       level: "fail", title: s.reason, file: s.path, ...(s.fromLine ? { line: s.fromLine, excerpt: ctx.excerpt(s.path, s.fromLine) } : {}), fix: s.fix, source: s.source,
     })));
 
-  const refs = files.map((f) => ctx.refs.get(f)).filter((r) => r !== undefined);
+  // An agent is graded only on the lines it gets, so text past its limit neither helps nor hurts.
+  const seen = load.loaded.map((f) => ({ file: followLink(ctx.snapshot, f.path), kept: f.keptLines }));
+  const refs = seen.flatMap(({ file, kept }) => {
+    const all = ctx.refs.get(file);
+    return all ? [{ paths: all.paths.filter((r) => r.line <= kept), commands: all.commands.filter((r) => r.line <= kept) }] : [];
+  });
   const paths = truth("true.paths", refs.flatMap((r) => r.paths), ctx);
   const commands = truth("true.commands", refs.flatMap((r) => r.commands), ctx);
   const checkable = paths.earned !== null || commands.earned !== null;
@@ -216,7 +221,7 @@ function gradeAgent(agent: AgentId, ctx: Context): AgentReport {
     check ? [] : [{ level: "warn", title: "No lint or type check command", ...(files[0] ? { file: files[0] } : {}), fix: "Name it if the repository has one. It is the cheapest check an agent can run.", source: "openai-harness" }]);
   checks.push(ctx.ci);
 
-  const limit = files.flatMap((f) => scan(textOf(ctx.snapshot, f) ?? "").prose.filter((l) => LIMIT.test(l.text)).map((l) => ({ f, line: l.line })))[0];
+  const limit = seen.flatMap(({ file, kept }) => scan(textOf(ctx.snapshot, file) ?? "").prose.filter((l) => l.line <= kept && LIMIT.test(l.text)).map((l) => ({ f: file, line: l.line })))[0];
   add("guarded.stated", limit ? 1 : 0, limit ? `First limit is at ${limit.f}:${limit.line}.` : "No line says what the agent must not do.",
     limit ? [] : [{ level: "warn", title: "No limits are written down", ...(files[0] ? { file: files[0] } : {}), fix: "State the two or three things an agent must never do here.", source: "eth-agents-md" }]);
   checks.push(ctx.enforced);
@@ -232,6 +237,7 @@ function repeats(load: AgentLoad, ctx: Context, useful: number): CheckResult {
   let where: { file: string; line: number; first: string } | undefined;
   for (const file of load.loaded) {
     for (const { line, text } of scan(textOf(ctx.snapshot, file.path) ?? "").prose) {
+      if (line > file.keptLines) break;
       const key = text.trim().toLowerCase().replace(/\s+/g, " ");
       if (key.length < 30) continue;
       all++;
@@ -317,14 +323,19 @@ export function grade(snapshot: Snapshot, options: GradeOptions = {}): Report {
     .sort((a, b) => Number(a.level === "warn") - Number(b.level === "warn") || b.points * b.agents.length - a.points * a.agents.length || (a.file ?? "").localeCompare(b.file ?? "") || (a.line ?? 0) - (b.line ?? 0))
     .map(({ points: _points, ...finding }) => finding);
 
-  const scored = new Set(agents.flatMap((a) => a.load.loaded.map((f) => followLink(snapshot, f.path))));
+  /** The last line of each file that at least one agent gets. */
+  const scored = new Map<string, number>();
+  for (const { load } of agents) for (const f of load.loaded) {
+    const file = followLink(snapshot, f.path);
+    scored.set(file, Math.max(scored.get(file) ?? 0, f.keptLines));
+  }
   const elsewhere: Finding[] = [];
   const counts = { paths: { ok: 0, broken: 0, suspect: 0, unchecked: 0 }, commands: { ok: 0, broken: 0, suspect: 0, unchecked: 0 } };
   for (const [file, found] of refs) {
     if (!scored.has(file) && !isInstruction(file)) continue;
     for (const ref of [...found.paths, ...found.commands]) {
       counts[ref.kind === "path" ? "paths" : "commands"][ref.status]++;
-      if (ref.status === "suspect" || (ref.status === "broken" && !scored.has(file))) {
+      if (ref.status === "suspect" || (ref.status === "broken" && ref.line > (scored.get(file) ?? 0))) {
         elsewhere.push({ check: ref.kind === "path" ? "true.paths" : "true.commands", level: "warn", title: `${ref.text}: ${ref.why ?? "not found"}`, file, line: ref.line, excerpt: ctx.excerpt(file, ref.line), fix: ref.now ? `Change it to ${ref.now}.` : "Check it. If it is gone, delete the line." });
       }
     }

@@ -36,6 +36,10 @@ describe("Claude Code", () => {
     assert.deepEqual(names(load), ["CLAUDE.md"]);
     assert.deepEqual(load.skipped, []);
   });
+  it("follows the imports of a file that CLAUDE.md links to", async () => {
+    const load = await loads({ "CLAUDE.md": "-> instructions/shared.md", "instructions/shared.md": "@extra.md", "instructions/extra.md": "x" }, "claude");
+    assert.deepEqual(names(load), ["CLAUDE.md", "instructions/extra.md"]);
+  });
   it("keeps path-scoped rules for later", async () => {
     const load = await loads({ "CLAUDE.md": "a", ".claude/rules/api.md": "---\npaths:\n  - src/**\n---\nb", ".claude/rules/all.md": "c" }, "claude");
     assert.deepEqual(names(load), ["CLAUDE.md", ".claude/rules/all.md"]);

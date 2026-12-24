@@ -13,13 +13,22 @@ const filled = (snapshot: Snapshot, path: string) => Boolean(textOf(snapshot, pa
 
 function load(path: string, how: LoadedFile["how"], text: string): LoadedFile {
   const bytes = byteLength(text);
-  return { path, how, lines: countLines(text), bytes, keptBytes: bytes };
+  const lines = countLines(text);
+  return { path, how, lines, bytes, keptBytes: bytes, keptLines: lines };
+}
+
+/** Keeps only the first `bytes` bytes, the way an agent with a limit does. */
+function cutAt(file: LoadedFile, text: string, bytes: number): void {
+  if (file.bytes <= bytes) return;
+  file.keptBytes = bytes;
+  file.keptLines = Math.min(file.lines, lineAtByte(text, bytes) - 1);
 }
 
 function finish(agent: AgentId, part: Pick<AgentLoad, "loaded" | "skipped" | "onDemand">): AgentLoad {
   return {
     agent,
     ...part,
+    // Whole files, even when one is cut: losing the end of a file does not make it lean.
     lines: part.loaded.reduce((sum, f) => sum + f.lines, 0),
     bytes: part.loaded.reduce((sum, f) => sum + f.keptBytes, 0),
   };
@@ -91,7 +100,7 @@ function codex(snapshot: Snapshot): AgentLoad {
     const text = textOf(snapshot, entry) ?? "";
     const file = load(entry, "entry", text);
     if (file.bytes > CODEX_CAP) {
-      file.keptBytes = CODEX_CAP;
+      cutAt(file, text, CODEX_CAP);
       skipped.push({
         path: entry,
         fromLine: lineAtByte(text, CODEX_CAP),
@@ -131,7 +140,7 @@ function antigravity(snapshot: Snapshot): AgentLoad {
     const file = load(path, how, text);
     const total = included.reduce((sum, p) => sum + byteLength(textOf(snapshot, p) ?? ""), file.bytes);
     if (total > ANTIGRAVITY_CAP) {
-      file.keptBytes = Math.min(file.bytes, ANTIGRAVITY_CAP);
+      cutAt(file, text, ANTIGRAVITY_CAP);
       skipped.push({
         path,
         ...(file.bytes > ANTIGRAVITY_CAP ? { fromLine: lineAtByte(text, ANTIGRAVITY_CAP) } : {}),
@@ -146,8 +155,9 @@ function antigravity(snapshot: Snapshot): AgentLoad {
       const target = followLink(snapshot, p);
       if (seen.has(target)) continue;
       seen.add(target);
-      const extra = load(p, "import", snapshot.files.get(target) ?? "");
-      extra.keptBytes = Math.min(extra.bytes, room);
+      const body = snapshot.files.get(target) ?? "";
+      const extra = load(p, "import", body);
+      cutAt(extra, body, room);
       room -= extra.keptBytes;
       loaded.push(extra);
     }

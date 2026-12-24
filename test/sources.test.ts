@@ -105,6 +105,13 @@ describe("local folder and CLI", () => {
     mkdirSync(join(odd, "src"), { recursive: true });
     execFileSync("mkfifo", [join(odd, "AGENTS.md")]);
     assert.equal(cli(odd).code, 0);
+    // An import can name a pipe directly, or a link to one.
+    const imported = join(dir, "imported");
+    mkdirSync(imported);
+    execFileSync("mkfifo", [join(imported, "instructions")]);
+    symlinkSync("instructions", join(imported, "linked.md"));
+    writeFileSync(join(imported, "CLAUDE.md"), "@instructions\n@linked.md\n");
+    assert.equal(cli(imported).code, 0);
     const repo = join(dir, "deleted");
     mkdirSync(join(repo, "src"), { recursive: true });
     execFileSync("git", ["init", "-q", repo]);

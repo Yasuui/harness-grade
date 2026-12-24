@@ -64,6 +64,8 @@ export async function localSource(folder: string): Promise<RepoSource> {
       if (linkPaths.has(path)) return (await readlink(full)).split(sep).join("/");
       const real = await realpath(full).catch(() => null);
       if (!real || (real !== root && !real.startsWith(root + sep))) return null;
+      // An import can name any path, so check again here: reading a pipe or a device would never finish.
+      if (!(await lstat(real).catch(() => null))?.isFile()) return null;
       return readFile(real, "utf8").catch(() => null);
     },
   };
