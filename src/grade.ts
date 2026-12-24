@@ -103,8 +103,16 @@ function steps(path: string, text: string): string[] {
   return out.filter((step) => !/^\s*-?\s*echo\b[^&|;]*$/.test(step));
 }
 
-/** Installing a browser or a test tool in CI is not a test run. */
-const runsTests = (step: string) => step.split(/&&|\|\||[;|]/).some((part) => TEST_IN_CI.test(part) && !isSetup(part.trim().replace(/^-\s+/, "").split(/\s+/)));
+/** Moving into a tests folder, checking for a file or installing a test tool is not a test run. */
+const NOT_A_RUN = /^(cd|pushd|mkdir|cp|mv|rm|ls|cat|echo|printf|touch|chmod|chown|export|source|\.|find|grep|git|curl|wget|tar|unzip|test|\[+)$/;
+
+function runsTests(step: string): boolean {
+  return step.split(/&&|\|\||[;|]/).some((part) => {
+    const words = part.trim().split(/\s+/);
+    while (/^(-|sudo|if|then|else|do|!|time|[A-Z_][A-Z0-9_]*=.*)$/.test(words[0] ?? "")) words.shift();
+    return TEST_IN_CI.test(words.join(" ")) && !NOT_A_RUN.test(words[0] ?? "") && !isSetup(words);
+  });
+}
 
 function ciCheck(snapshot: Snapshot): CheckResult {
   const flows = [...snapshot.files].filter(([p]) => /^\.github\/workflows\/|^\.gitlab-ci\.yml$|^\.circleci\//.test(p));

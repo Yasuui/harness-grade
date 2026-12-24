@@ -93,3 +93,13 @@ test("has no accessibility violations axe can find", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Report for acme/widgets" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
+
+test("drops characters that could reorder what a repository says", async ({ page }) => {
+  await github(page);
+  await page.route("https://raw.githubusercontent.com/**/AGENTS.md", (route) =>
+    route.fulfill({ headers: { "access-control-allow-origin": "*" }, body: "Run `npm test`. Read [the \u202eguide](docs/\u2066guide.md).\n" }));
+  await page.goto("/?repo=acme/widgets");
+  const report = page.getByRole("region", { name: "Report for acme/widgets" });
+  await expect(report).toContainText("guide.md");
+  expect(await report.textContent()).not.toMatch(/[\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/);
+});

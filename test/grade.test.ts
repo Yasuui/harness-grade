@@ -106,6 +106,12 @@ describe("grade", () => {
     assert.equal(await share("jobs:\n  test:\n    name: run tests\n    steps:\n      - run: echo test\n"), 0.4);
     assert.equal(await share("steps:\n  - run: npx playwright install --with-deps\n  - run: pip install pytest\n"), 0.4);
     assert.equal(await share("steps:\n  - run: pip install pytest && pytest\n"), 1);
+    for (const step of ["cd tests && npm ci", "mkdir -p test-results", "test -f package.json", "sudo rm -rf tests", "if [ -d tests ]; then ls tests; fi", "git diff --exit-code tests"]) {
+      assert.equal(await share(`steps:\n  - run: ${step}\n`), 0.4, step);
+    }
+    for (const step of ["cd app && npm test", "CI=1 npm test", "if true; then make test; fi", "./scripts/test.sh", "docker compose run tests"]) {
+      assert.equal(await share(`steps:\n  - run: ${step}\n`), 1, step);
+    }
     assert.equal(await share("name: test\nsteps:\n  - run: echo hi\n"), 0.4);
   });
 

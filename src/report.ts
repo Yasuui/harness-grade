@@ -2,10 +2,10 @@ import { CITATIONS } from "./citations.ts";
 import { CHECK_LABELS, DIMENSIONS, tokens } from "./grade.ts";
 import { AGENT_NAMES, type Report } from "./types.ts";
 
-/** Repository text is untrusted. Control characters could rewrite a terminal, so they are dropped. */
+/** Repository text is untrusted. Control characters could rewrite a terminal or reorder a line, so they are dropped. */
 export function plain(text: string): string {
   // eslint-disable-next-line no-control-regex
-  return text.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, " ");
+  return text.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, " ");
 }
 
 const at = (f: { file?: string; line?: number }) => (f.file ? `${f.file}${f.line ? `:${f.line}` : ""}` : "");

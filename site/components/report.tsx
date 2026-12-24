@@ -1,4 +1,4 @@
-import { AGENT_NAMES, CITATIONS, DIMENSIONS, tokens, type AgentReport, type DimensionId, type Report } from "@engine";
+import { AGENT_NAMES, CITATIONS, DIMENSIONS, plain, tokens, type AgentReport, type DimensionId, type Report } from "@engine";
 
 const blob = (report: Report, file: string, line?: number) =>
   report.source.url && report.source.commit
@@ -35,7 +35,7 @@ function Agent({ data, max }: { data: AgentReport; max: number }) {
       <p className="files" style={{ gridColumn: "-2 / -1" }}>
         {load.loaded.length ? (
           <>
-            {load.loaded.slice(0, 5).map((f) => <code key={f.path}>{f.path}</code>)}
+            {load.loaded.slice(0, 5).map((f) => <code key={f.path}>{plain(f.path)}</code>)}
             {load.loaded.length > 5 && <span>and {load.loaded.length - 5} more</span>}
             <span>{count(load.lines, "line")}, about {tokens(load.bytes)} tokens</span>
           </>
@@ -43,7 +43,7 @@ function Agent({ data, max }: { data: AgentReport; max: number }) {
       </p>
       {load.skipped.length > 0 && (
         <ul className="skips">
-          {load.skipped.slice(0, 3).map((s) => <li key={s.path}>{s.reason}{s.fromLine ? ` It stops at line ${s.fromLine}.` : ""}</li>)}
+          {load.skipped.slice(0, 3).map((s) => <li key={s.path}>{plain(s.reason)}{s.fromLine ? ` It stops at line ${s.fromLine}.` : ""}</li>)}
           {load.skipped.length > 3 && <li>and {load.skipped.length - 3} more like this</li>}
         </ul>
       )}
@@ -55,7 +55,7 @@ type Item = Report["findings"][number];
 
 function Mark({ report, item }: { report: Report; item: Item }) {
   const href = item.file ? blob(report, item.file, item.line) : undefined;
-  const at = item.file ? `${item.file}${item.line ? `:${item.line}` : ""}` : "";
+  const at = item.file ? `${plain(item.file)}${item.line ? `:${item.line}` : ""}` : "";
   const only = item.agents.length < report.agents.length ? ` Affects ${item.agents.map((a) => AGENT_NAMES[a]).join(" and ")}.` : "";
   return (
     <li className={`mark ${item.level}`}>
@@ -63,15 +63,15 @@ function Mark({ report, item }: { report: Report; item: Item }) {
         {item.level === "fail" ? <path d="M5 5.5c4 4.200 9 9.300 14 13.500M19 4.500C14.500 9 9.500 14 5 19.500" /> : <path d="M3 14c2.500-4.500 4.500-4.500 6.500-1s4 3.500 6.500-1 3.500-4 5-3" />}
       </svg>
       <div>
-        <h4>{item.title}</h4>
+        <h4>{plain(item.title)}</h4>
         {at && (
           <div className="src">
             {href ? <a className="at mono" href={href} target="_blank" rel="noreferrer">{at}</a> : <span className="at mono">{at}</span>}
-            {item.excerpt && <code><span className="line">{item.excerpt}</span></code>}
+            {item.excerpt && <code><span className="line">{plain(item.excerpt)}</span></code>}
           </div>
         )}
         <p>
-          {item.fix}{only}{" "}
+          {plain(item.fix)}{only}{" "}
           {item.source && <a href={CITATIONS[item.source].url} target="_blank" rel="noreferrer">Why this counts<span className="sr">: {CITATIONS[item.source].title}</span></a>}
         </p>
       </div>
@@ -129,7 +129,7 @@ export function ReportView({ report }: { report: Report }) {
         </table>
         <p className="foot-note">
           {paths.unchecked + commands.unchecked > 0 && `${count(paths.unchecked + commands.unchecked, "reference was", "references were")} ambiguous, so they were left out instead of guessed at. `}
-          {report.limits.join(" ")}
+          {plain(report.limits.join(" "))}
         </p>
       </div>
     </>
@@ -147,7 +147,7 @@ export function Summary({ report, children }: { report: Report; children?: React
         <b><span className="sr">Grade </span>{report.letter}</b>
       </div>
       <div>
-        <h2>{source.label} <span className="mute" style={{ fontWeight: 500 }}>{report.score}/100</span></h2>
+        <h2>{plain(source.label)} <span className="mute" style={{ fontWeight: 500 }}>{report.score}/100</span></h2>
         <p className="mute">{sentence(report)}</p>
         {children}
       </div>
