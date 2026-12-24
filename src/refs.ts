@@ -1,0 +1,316 @@
+import { textOf } from "./collect.ts";
+import { scan, type Token } from "./markdown.ts";
+import { baseOf, dirOf, resolvePath, Tree } from "./paths.ts";
+import type { Snapshot } from "./types.ts";
+
+/**
+ * Compares what an instruction file says with what is in the repository.
+ *
+ * The rule for this module: a wrong "broken" is worse than a missed one. Anything ambiguous is
+ * counted as unchecked and left out of the score.
+ */
+export type RefStatus = "ok" | "broken" | "unchecked";
+
+export type Ref = {
+  kind: "path" | "command";
+  status: RefStatus;
+  /** What the file says. */
+  text: string;
+  file: string;
+  line: number;
+  why?: string;
+};
+
+export type Command = Ref & { kind: "command"; tests: boolean; checks: boolean };
+
+export type FileRefs = { paths: Ref[]; commands: Command[] };
+
+const GENERATED = new Set([
+  "dist", "build", "out", "node_modules", ".next", ".nuxt", "coverage", "target", "tmp", "temp", ".venv", "venv",
+  "__pycache__", ".cache", "logs", "log", ".turbo", ".git", "artifacts", "output", "generated",
+]);
+const PLACEHOLDER = /(^|[/._-])(path\/to|foo|bar|baz|qux|your|my|example|examples?-|some|xxx+|name|filename|new)([/._-]|$)|YYYY|NNN|0000|[A-Z]{2,}_[A-Z]+|\.\.\./i;
+const HEDGED =
+  /\b(create[sd]?|creating|add (a|an|new)|adding|generat\w+|writes? (to|a|an)|written to|output\w*|emit\w*|saved? (to|as|in)|e\.g\.|example|for instance|such as|new file|rename[sd]?|remov\w+|delet\w+|deprecated|legacy|former\w*|previous\w*|used to|no longer|(does|do|did) not exist|(doesn|don|didn)['’]t exist|must not exist|instead of|gitignored?|git-ignored|ignored|untracked|optional\w*|if (it is |it's )?(present|it exists|exists|available)|when present|would|private|locally|local-only)\b/i;
+/** Words that say the paths nearby belong to some other repository or package. */
+const ELSEWHERE =
+  /\b(charts?|infra|other|another|separate|different|sibling|upstream|external|private|that|its|their|installed|published|consumer) (repo|repository|package|project)s?\b|\b(?!(?:this|the|our|same|a|every|each|whole|entire|root|git|per|main|mono)\b)[\w-]+ repo(sitory)?\b|github\.com\/[\w-]+\/[\w.-]+/i;
+/** "Prettier's `src/x.js`" and "in grafana-enterprise `pkg/x`" both name an owner right before the path. */
+const OWNER_BEFORE = /(\b[A-Z][\w.-]*['’]s|\b(in|from|of) (?!(?:the|this|our|a|an|each|file|files|folder|directory|dir|path|package|module|and|or|either|under|both|e\.g)\b)[\w@/]+-[\w@/-]+)\s*[("]?\s*$/;
+const EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".rs", ".go", ".md", ".mdx"];
+const SHELL = new Set(["", "bash", "sh", "shell", "zsh", "console", "terminal", "text", "fish"]);
+
+function gitignoreNames(snapshot: Snapshot): Set<string> {
+  const names = new Set<string>();
+  for (const raw of (textOf(snapshot, ".gitignore") ?? "").split("\n")) {
+    const line = raw.trim().replace(/^\/|\/$/g, "").replace(/^\*\*\//, "");
+    if (line && !/^[#!]/.test(line) && !/[*?[]/.test(line)) names.add(line);
+  }
+  return names;
+}
+
+function isIgnored(path: string, names: Set<string>): boolean {
+  if (names.has(path)) return true;
+  const parts = path.split("/");
+  return parts.some((part, i) => GENERATED.has(part) || part.startsWith(".env") || names.has(part) || names.has(parts.slice(0, i + 1).join("/")));
+}
+
+/** Turns a token into a path worth looking up, or null when it is not one. */
+export function pathCandidate(raw: string): string | null {
+  let text = raw.replace(/[#?].*$/, "").replace(/:\d+(?:[-:]\d+)*$/, "").replace(/[.,;:]+$/, "");
+  if (text.startsWith("./")) text = text.slice(2);
+  try {
+    text = decodeURIComponent(text);
+  } catch {
+    return null;
+  }
+  if (!text || text.length > 300) return null;
+  if (/[\s*{}<>$|…%\\=,"'!^&;]/.test(text) || text.includes("//") || text.includes("://")) return null;
+  if (/^(\.\.|actions\/)/.test(text) && !raw.includes(".md")) return null; // GitHub Actions, and paths relative to some other file.
+  if (/^[/~@+-]/.test(text) || /^[\w.-]+:/.test(text)) return null;
+  // Brackets and parentheses are fine as whole route segments, as in app/[slug]/(group)/page.tsx.
+  if (text.split("/").some((part) => /[[\]()]/.test(part) && !/^[\w.-]*(\[[\w.-]+\]+|\([\w.-]+\))[\w.-]*$/.test(part))) return null;
+  return text;
+}
+
+type Look = { tree: Tree; ignored: Set<string>; dir: string };
+
+function exists(path: string, tree: Tree): boolean {
+  return tree.has(path) || EXTENSIONS.some((ext) => tree.files.has(path + ext));
+}
+
+function lookUp(candidate: string, look: Look, strict: boolean): RefStatus {
+  const { tree, dir } = look;
+  const clean = candidate.replace(/\/+$/, "");
+  const tries: string[] = [];
+  let at: string | null = dir;
+  while (at !== null) {
+    const full = resolvePath(at, clean);
+    if (full) tries.push(full);
+    at = at ? dirOf(at) : null;
+  }
+  if (!tries.length) return "unchecked";
+  if (tries.some((p) => exists(p, tree))) return "ok";
+  if (tries.some((p) => tree.isOpaque(p) || isIgnored(p, look.ignored))) return "unchecked";
+  if (!clean.startsWith("..") && tree.hasAnywhere(clean)) return "ok";
+  if (strict) return "broken";
+  const segments = clean.split("/");
+  // Inline code: only a claim about this repository when its first folder is really here.
+  const first = segments[0] ?? "";
+  // `actions/checkout` and `pkg/export` look like paths. Two bare names count only from the root.
+  const vague = segments.length === 2 && candidate === clean && !/\.[a-z]\w*$/i.test(clean);
+  if (vague && !tree.dirs.has(first)) return "unchecked";
+  const anchored = tries.some((p) => {
+    const cut = p.length - clean.length + first.length;
+    return tree.dirs.has(p.slice(0, cut));
+  });
+  return anchored ? "broken" : "unchecked";
+}
+
+/** Scripts, make targets and just recipes that the repository defines. */
+export type Tasks = {
+  scripts: Set<string>;
+  hasPackageJson: boolean;
+  scriptsComplete: boolean;
+  make: Set<string> | null;
+  just: Set<string> | null;
+  makeOpen: boolean;
+  justOpen: boolean;
+};
+
+export function readTasks(snapshot: Snapshot): Tasks {
+  const scripts = new Set<string>();
+  let packages = 0;
+  let read = 0;
+  let make: Set<string> | null = null;
+  let just: Set<string> | null = null;
+  let makeOpen = false;
+  let justOpen = false;
+  for (const path of snapshot.paths) {
+    const base = baseOf(path);
+    const text = textOf(snapshot, path);
+    if (base === "package.json") {
+      packages++;
+      if (text === undefined) continue;
+      read++;
+      try {
+        const parsed: unknown = JSON.parse(text);
+        const found = parsed && typeof parsed === "object" && "scripts" in parsed ? parsed.scripts : null;
+        if (found && typeof found === "object") for (const name of Object.keys(found)) scripts.add(name);
+      } catch {
+        read--; // Unparseable: treat its scripts as unknown.
+      }
+    } else if (/^(GNUm|[Mm])akefile$/.test(base)) {
+      make ??= new Set();
+      if (text === undefined) makeOpen = true;
+      else {
+        if (/^\s*-?include\s|^[^\s#:=]*%[^:=]*:|\$\(eval/m.test(text)) makeOpen = true;
+        for (const m of text.matchAll(/^([\w./ -]+?)\s*::?(?!=)/gm)) for (const name of (m[1] ?? "").split(/\s+/)) if (name) make.add(name);
+      }
+    } else if (/^\.?[Jj]ustfile$/.test(base)) {
+      just ??= new Set();
+      if (text === undefined) justOpen = true;
+      else {
+        if (/^\s*(import|mod)\s/m.test(text)) justOpen = true;
+        for (const m of text.matchAll(/^@?([A-Za-z_][\w-]*)(?:\s[^:\n]*)?:(?!=)/gm)) if (m[1]) just.add(m[1]);
+        for (const m of text.matchAll(/^alias\s+([\w-]+)\s*:=/gm)) if (m[1]) just.add(m[1]);
+      }
+    }
+  }
+  return { scripts, hasPackageJson: packages > 0, scriptsComplete: read === packages, make, just, makeOpen, justOpen };
+}
+
+const TEST_WORD = /(^|[\s:/_-])(tests?|testonly|pytest|vitest|jest|nextest|rspec|playwright|unittest|ctest|verify|e2e)(?=$|[\s:/_.-])/i;
+const CHECK_WORD = /(^|[\s:/_-])(lint\w*|typecheck|type-check|types|tsc|eslint|biome|ruff|mypy|pyright|clippy|fmt|format|prettier|vet|golangci-lint|shellcheck|check|verify|prek|pre-commit)(?=$|[\s:/_.-])/i;
+const VALUE_FLAGS = new Set(["-C", "--dir", "--prefix", "--filter", "-F", "-w", "--workspace", "--cwd"]);
+const NEEDS: Record<string, [RegExp, string]> = {
+  cargo: [/(^|\/)Cargo\.toml$/, "Cargo.toml"],
+  go: [/(^|\/)go\.mod$/, "go.mod"],
+  pytest: [/\.py$/, "Python files"],
+  ruff: [/\.py$/, "Python files"],
+  mypy: [/\.py$/, "Python files"],
+  mix: [/(^|\/)mix\.exs$/, "mix.exs"],
+  dotnet: [/\.(sln|slnx|csproj|fsproj)$/, ".NET project files"],
+};
+
+type Verdict = { status: RefStatus; why?: string };
+
+function judge(words: string[], tasks: Tasks, look: Look): Verdict {
+  const [tool = "", ...rest] = words;
+  if (rest.some((w) => /[<>{}*$…]|^\.\.\.$/.test(w)) && !/^(cargo|go|pytest)$/.test(tool)) return { status: "unchecked" };
+
+  if (/^(npm|pnpm|yarn|bun)$/.test(tool)) {
+    const plain: string[] = [];
+    for (let i = 0; i < rest.length; i++) {
+      const word = rest[i] ?? "";
+      if (word === "--") break;
+      if (VALUE_FLAGS.has(word)) i++;
+      else if (!word.startsWith("-")) plain.push(word);
+    }
+    let [first = "", second = ""] = plain;
+    if (tool === "yarn" && first === "workspace") [first, second] = [plain[2] ?? "", plain[3] ?? ""];
+    const explicit = first === "run" || first === "run-script";
+    const script = explicit ? second : first === "t" ? "test" : first;
+    if (!script) return { status: "unchecked" };
+    if (tasks.scripts.has(script)) return { status: "ok" };
+    // "pnpm vitest" runs a binary and "pnpm install" is built in, so only a named script can be wrong.
+    if (!explicit && !(script === "test" && tool !== "bun")) return { status: "unchecked" };
+    if (explicit && /[./]/.test(script)) return { status: "unchecked" };
+    if (!tasks.hasPackageJson) return { status: "broken", why: "the repository has no package.json" };
+    if (!tasks.scriptsComplete) return { status: "unchecked" };
+    return { status: "broken", why: `no package.json defines a "${script}" script` };
+  }
+
+  if (tool === "make" || tool === "just") {
+    const targets = rest.filter((w, i) => !/^-|=/.test(w) && !/^-[Cf]$/.test(rest[i - 1] ?? ""));
+    const defined = tool === "make" ? tasks.make : tasks.just;
+    const open = tool === "make" ? tasks.makeOpen : tasks.justOpen;
+    const target = targets[0];
+    if (!defined) return target && /^[a-z][\w-]*$/.test(target) ? { status: "broken", why: `the repository has no ${tool === "make" ? "Makefile" : "justfile"}` } : { status: "unchecked" };
+    if (!target || defined.has(target)) return { status: target ? "ok" : "unchecked" };
+    return open || !/^[\w-]+$/.test(target) ? { status: "unchecked" } : { status: "broken", why: `no ${tool === "make" ? "Makefile" : "justfile"} defines "${target}"` };
+  }
+
+  const runner = /^(bash|sh|zsh|python3?|node|tsx|ruby|deno)$/.test(tool);
+  const script = runner ? rest.find((w) => !w.startsWith("-")) : /^\.?\.?\//.test(tool) || /^[\w.-]+\/.+\.(sh|py|m?js|ts|rb)$/.test(tool) ? tool : undefined;
+  if (script !== undefined) {
+    const candidate = pathCandidate(script);
+    if (!candidate || PLACEHOLDER.test(candidate) || (!candidate.includes("/") && !tool.startsWith("./"))) return { status: "unchecked" };
+    const status = lookUp(candidate, look, tool.startsWith("./"));
+    return status === "broken" ? { status, why: `${candidate} is not in the repository` } : { status };
+  }
+
+  const need = NEEDS[tool];
+  if (need) return look.tree.find((p) => need[0].test(p)).length ? { status: "ok" } : { status: "broken", why: `the repository has no ${need[1]}` };
+  return { status: "unchecked" };
+}
+
+const TOOLS =
+  /^(npm|pnpm|yarn|bun|npx|bunx|make|just|bash|sh|zsh|python3?|node|tsx|ruby|deno|cargo|go|pytest|ruff|mypy|pyright|mix|dotnet|uv|uvx|poetry|hatch|tox|nox|gradle|\.\/gradlew|mvn|bazel|nx|turbo|rake|bundle|swift|xcodebuild|flutter|dart|composer|php|phpunit|tsc|eslint|biome|vitest|jest|breeze|prek|pre-commit|golangci-lint|shellcheck|cmake|ctest|zig|\.\.?\/\S+|[\w.-]+\/\S+\.(sh|py|m?js|ts|rb))$/;
+
+/** Splits a line of shell into simple commands. Good enough for documentation, not a shell parser. */
+export function splitCommands(line: string): string[][] {
+  return line
+    .replace(/^\s*(\$|>|%|❯)\s+/, "")
+    .replace(/\s+#.*$/, "")
+    .split(/&&|\|\||[;|]/)
+    .map((part) => part.trim().split(/\s+/).filter((w, i, all) => !(/^[A-Z_][A-Z0-9_]*=\S*$/.test(w) && all.slice(0, i).every((x) => /^[A-Z_][A-Z0-9_]*=/.test(x)))))
+    .filter((words) => words[0] && TOOLS.test(words[0]));
+}
+
+/** The text that says what a reference is about: its paragraph or list item so far, and the header of its table. */
+function around(lines: string[], line: number): string {
+  const own = lines[line - 1] ?? "";
+  if (own.trimStart().startsWith("|")) {
+    let top = line - 1;
+    while (top > 0 && (lines[top - 1] ?? "").trimStart().startsWith("|")) top--;
+    return `${lines[top] ?? ""} ${own}`;
+  }
+  let top = line - 1;
+  while (top > 0 && line - top < 6 && !/^\s*([-*+]|\d+[.)])\s/.test(lines[top] ?? "") && (lines[top - 1] ?? "").trim() && !/^\s*#/.test(lines[top - 1] ?? "")) top--;
+  return lines.slice(top, line).join(" ");
+}
+
+/** True when the text names another repository, such as `acme/charts`, so its paths are not ours to check. */
+function namesOtherRepo(context: string, said: string, tree: Tree): boolean {
+  if (ELSEWHERE.test(context)) return true;
+  const at = context.lastIndexOf(`\`${said}`);
+  if (at > 0 && OWNER_BEFORE.test(context.slice(0, at))) return true;
+  for (const m of context.matchAll(/`([A-Za-z][\w-]*)\/([\w-]+)`/g)) {
+    if (/^[A-Z]/.test(m[1] ?? "") && !tree.dirs.has(m[1] ?? "")) return true;
+  }
+  return false;
+}
+
+export type Grounding = { tree: Tree; ignored: Set<string>; tasks: Tasks };
+
+export function ground(snapshot: Snapshot): Grounding {
+  return { tree: new Tree(snapshot.paths), ignored: gitignoreNames(snapshot), tasks: readTasks(snapshot) };
+}
+
+export function checkFile(path: string, text: string, { tree, ignored, tasks }: Grounding): FileRefs {
+  const { tokens, lines } = scan(text);
+  const look: Look = { tree, ignored, dir: dirOf(path) };
+  const paths = new Map<string, Ref>();
+  const commands = new Map<string, Command>();
+
+  const addPath = (token: Token, candidate: string, strict: boolean) => {
+    let status = lookUp(candidate, look, strict);
+    if (status === "broken") {
+      const close = `${lines[token.line - 2] ?? ""} ${lines[token.line - 1] ?? ""}`;
+      if (PLACEHOLDER.test(candidate) || (token.kind !== "link" && (HEDGED.test(close) || namesOtherRepo(around(lines, token.line), token.text, tree)))) status = "unchecked";
+    }
+    if (!paths.has(candidate)) paths.set(candidate, { kind: "path", status, text: candidate, file: path, line: token.line, ...(status === "broken" ? { why: "not in the repository" } : {}) });
+  };
+
+  for (const token of tokens) {
+    if (token.kind === "fence" && !SHELL.has(token.lang ?? "")) continue;
+    if (token.kind === "span" || token.kind === "fence") {
+      // One bare path in backticks is a path. It is a command when it starts with ./ or has arguments.
+      const found = splitCommands(token.text).filter((words) => words.length > 1 || !/^(\.\.|[\w.-]+)\//.test(words[0] ?? "") || token.kind === "fence");
+      for (const words of found) {
+        // A single word such as `make` or `node` is the name of a tool, not an instruction to run it.
+        if (words.length < 2 && !/[/]/.test(words[0] ?? "") && !/^(pytest|tox|nox)$/.test(words[0] ?? "")) continue;
+        const said = words.join(" ");
+        if (commands.has(said)) continue;
+        let { status, why } = judge(words, tasks, look);
+        if (status === "broken" && HEDGED.test(lines[token.line - 1] ?? "")) [status, why] = ["unchecked", undefined];
+        commands.set(said, {
+          kind: "command", status, text: said, file: path, line: token.line, ...(why ? { why } : {}),
+          tests: TEST_WORD.test(said), checks: CHECK_WORD.test(said),
+        });
+      }
+      if (found.length || token.kind === "fence") continue;
+    }
+    if (token.kind === "import") {
+      if (!/\.(md|mdc|txt|json|ya?ml)$/i.test(token.text) || !/^[\w./-]+$/.test(token.text) || token.text.startsWith("/")) continue;
+      addPath(token, token.text, true);
+      continue;
+    }
+    if (token.kind === "span" && !token.text.includes("/")) continue;
+    if (token.kind === "link" && /^(#|[a-z][a-z+.-]*:)/i.test(token.text)) continue;
+    const candidate = pathCandidate(token.text);
+    if (candidate) addPath(token, candidate, token.kind === "link");
+  }
+  return { paths: [...paths.values()], commands: [...commands.values()] };
+}
