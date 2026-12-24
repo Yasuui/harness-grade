@@ -14,7 +14,7 @@ The weights live in `src/grade.ts`. A test checks that they add up to 100.
 | | Commands | 15 | Same formula |
 | **Lean**: what does it cost on every run? | Size | 10 | Full up to 200 lines, none from 600, straight line between |
 | | Repetition | 5 | At most 10% of the text loads twice |
-| **Verifiable**: can the agent prove its work? | Test command | 10 | Named, and it exists |
+| **Verifiable**: can the agent prove its work? | Test command | 10 | Named, exists, and does something |
 | | Lint or type check command | 5 | Named, and it exists |
 | | CI runs tests | 10 | Full with a test step, 40% for CI without one |
 | **Guarded**: are there limits? | Written down | 5 | One line that says what not to do |
@@ -31,7 +31,7 @@ At the start of a session in the repository root. Read from the vendors' docs on
 
 | | Claude Code | Codex | Antigravity |
 | --- | --- | --- | --- |
-| Entry files | `CLAUDE.md`, `.claude/CLAUDE.md`. `AGENTS.md` only when neither exists | `AGENTS.override.md`, else `AGENTS.md` | `AGENTS.md` and `GEMINI.md`, together |
+| Entry files | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`. `AGENTS.md` only when none exists | `AGENTS.override.md`, else `AGENTS.md` | `AGENTS.md` and `GEMINI.md`, together |
 | Pulls in | `@path`, four hops | Nothing | `@[label](path)`. A bare `@path` is only a reference |
 | Rule files | `.claude/rules/**/*.md` without `paths` | None | `.agents/rules/*.md` with `trigger: always_on` |
 | Limit | None. The docs advise under 200 lines | 32 KiB in total | 24,000 bytes per file |

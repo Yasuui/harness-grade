@@ -151,7 +151,7 @@
         {
           "id": "guarded.enforced",
           "earned": 1,
-          "note": "Found Husky hooks, CODEOWNERS.",
+          "note": "Found Husky hooks.",
           "findings": []
         }
       ]
@@ -337,7 +337,7 @@
         {
           "id": "guarded.enforced",
           "earned": 1,
-          "note": "Found Husky hooks, CODEOWNERS.",
+          "note": "Found Husky hooks.",
           "findings": []
         }
       ]
@@ -523,7 +523,7 @@
         {
           "id": "guarded.enforced",
           "earned": 1,
-          "note": "Found Husky hooks, CODEOWNERS.",
+          "note": "Found Husky hooks.",
           "findings": []
         }
       ]

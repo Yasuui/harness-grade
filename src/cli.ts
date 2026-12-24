@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { randomUUID } from "node:crypto";
 import { appendFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
@@ -62,7 +63,9 @@ async function main(): Promise<number> {
   else if (values.format === "github") {
     const annotations = toAnnotations(report);
     if (annotations) console.log(annotations);
-    console.log(toText(report));
+    // The runner looks for commands in every line of output, and this text quotes the repository.
+    const pause = randomUUID();
+    console.log(`::stop-commands::${pause}\n${toText(report)}\n::${pause}::`);
     const summary = process.env["GITHUB_STEP_SUMMARY"];
     if (summary) await appendFile(summary, toMarkdown(report));
   } else console.log(toText(report, { color: Boolean(process.stdout.isTTY) && !process.env["NO_COLOR"], all: values.all }));

@@ -19,6 +19,15 @@ describe("Claude Code", () => {
     const files = { "CLAUDE.md": "@a.md", "a.md": "@b.md", "b.md": "@c.md\n@a.md", "c.md": "@d.md", "d.md": "@e.md", "e.md": "too deep" };
     assert.deepEqual(names(await loads(files, "claude")), ["CLAUDE.md", "a.md", "b.md", "c.md", "d.md"]);
   });
+  it("counts CLAUDE.local.md as a CLAUDE.md, and gives advice that works", async () => {
+    assert.deepEqual(names(await loads({ "AGENTS.md": "a", "CLAUDE.local.md": "b" }, "claude")), ["CLAUDE.local.md"]);
+    const nested = await loads({ "AGENTS.md": "a", ".claude/CLAUDE.md": "b" }, "claude");
+    assert.match(nested.skipped[0]?.fix ?? "", /@\.\.\/AGENTS\.md/);
+    assert.deepEqual(names(await loads({ "AGENTS.md": "a", ".claude/CLAUDE.md": "@../AGENTS.md" }, "claude")), [".claude/CLAUDE.md", "AGENTS.md"]);
+  });
+  it("is not confused by three backticks on one line", async () => {
+    assert.deepEqual(names(await loads({ "CLAUDE.md": "```npm test```\n@AGENTS.md", "AGENTS.md": "a" }, "claude")), ["CLAUDE.md", "AGENTS.md"]);
+  });
   it("ignores an import inside code", async () => {
     assert.deepEqual(names(await loads({ "CLAUDE.md": "Use `@AGENTS.md`.\n```\n@AGENTS.md\n```", "AGENTS.md": "a" }, "claude")), ["CLAUDE.md"]);
   });
@@ -70,6 +79,9 @@ describe("Antigravity", () => {
     assert.equal((await loads({ "AGENTS.md": "x".repeat(24_000) }, "antigravity")).skipped.length, 0);
     assert.equal((await loads({ "AGENTS.md": "x".repeat(24_001) }, "antigravity")).skipped.length, 1);
     assert.equal((await loads({ "AGENTS.md": `@[more](more.md)\n${"x".repeat(20_000)}`, "more.md": "y".repeat(5_000) }, "antigravity")).skipped.length, 1);
+  });
+  it("never counts more than the limit as kept", async () => {
+    assert.equal((await loads({ "AGENTS.md": `@[more](more.md)\n${"x".repeat(20_000)}`, "more.md": "y".repeat(20_000) }, "antigravity")).bytes, 24_000);
   });
   it("does not treat a bare @path as an include", async () => {
     assert.deepEqual(names(await loads({ "GEMINI.md": "@docs/a.md", "docs/a.md": "a" }, "antigravity")), ["GEMINI.md"]);

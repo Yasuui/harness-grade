@@ -5,18 +5,18 @@ Measured on 2026-12-24 with the 142 public repositories in [`calibration.json`](
 | | Tuned on these | Never used for tuning |
 | --- | --- | --- |
 | Repositories | 92 | 50 |
-| References checked | 7,950 | 2,152 |
-| Left unchecked as ambiguous | 1,648 | 409 |
-| Scored as broken | 7 | 1 |
+| References checked | 7,930 | 2,134 |
+| Left unchecked as ambiguous | 1,670 | 427 |
+| Reported as broken | 7 | 1 |
 | Correct, judged by hand | **7** | **0** |
 
-So 7 of 8 accusations held up, and one in about 10,000 checked references was a false alarm. The one mistake is `just napi` in oxc: the sentence says "in react/compiler", which is another repository.
+Of the 8 reports, only one was in a file that loads at the root, so only one cost a repository points. The rest are in nested files and are shown without a score.
 
-Eight findings are too few to state a precision with confidence. Read the table as "it rarely accuses anyone", not as "it is 88% accurate".
+All 7 correct ones come from repositories the rules were tuned on. On the 50 fresh ones, the single report was wrong: `just napi` in oxc, where the sentence says "in react/compiler", which is another repository. That is too little evidence for a precision figure. What the table does show is that it rarely accuses anyone: one false report in about 10,000 checked references.
 
 ## What it misses
 
-To measure misses, the script takes a path the engine confirmed, deletes it from the listing and grades again. The deletion was noticed 1,778 times out of 3,510, which is **51%**. The rest are mostly two-word names such as `docs/engine`, or paths near wording such as "create", "generated" or "in the other repo", where the engine chooses not to guess.
+To measure misses, the script takes a path the engine confirmed, deletes it from the listing and grades again. Of 3,510 deletions, 1,787 (**51%**) were noticed, and 667 (**19%**) were reported as broken. The others that it noticed appear as worth a look, which costs nothing. The rest are mostly two-word names such as `docs/engine`, or paths near wording such as "create", "generated" or "in the other repo", where the engine chooses not to guess.
 
 ## How the rule got here
 
@@ -33,7 +33,7 @@ These are results of the rules in [RUBRIC.md](RUBRIC.md) applied to the 119, not
 - 6 have a root file that Antigravity cuts off: `vercel/next.js`, `apache/airflow`, `PostHog/posthog`, `Comfy-Org/ComfyUI_frontend`, `dotnet/aspire` and `BerriAI/litellm`. Codex also cuts the first and the fifth.
 - 5 have an `AGENTS.md` that Claude Code does not read, because a `CLAUDE.md` sits beside it without importing it: `browser-use/browser-use`, `nrwl/nx`, `ollama/ollama`, `excalidraw/excalidraw` and `getzep/graphiti`.
 - 30 load more than 200 lines into Claude Code on every run.
-- The median score is 95, and the middle half is between 84 and 100. Well-known repositories mostly keep their instructions true. The points they lose are mostly for size and cut-offs.
+- The median score is 95, and the middle half is between 84 and 99. Well-known repositories mostly keep their instructions true. The points they lose are mostly for size and cut-offs.
 
 ## Run it again
 

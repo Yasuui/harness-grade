@@ -71,7 +71,7 @@ export function truthShare(broken: number, checked: number): number {
 }
 
 const TEST_IN_CI = /(^|[\s"':/-])(tests?|pytest|vitest|jest|nextest|rspec|tox|nox|playwright|ctest|verify|e2e)(?=$|[\s"':/.-])/im;
-const LIMIT = /\b(never|do not|don['’]t|must not|may not|ask (first|before)|without (explicit |the owner['’]s )?(approval|permission|asking)|off[- ]limits|forbidden|prohibited)\b/i;
+const LIMIT = /\b(never|do not|don['’]t (?!worry|hesitate|forget|need|have to)|must not|may not|ask (first|before)|without (explicit |the owner['’]s )?(approval|permission|asking)|off[- ]limits|forbidden|prohibited)\b/i;
 
 type Context = {
   snapshot: Snapshot;
@@ -80,6 +80,28 @@ type Context = {
   ci: CheckResult;
   enforced: CheckResult;
 };
+
+/** The commands and actions a workflow runs. Names and job ids are left out, so a job called "test" is not a test. */
+function steps(path: string, text: string): string[] {
+  const out: string[] = [];
+  let block = -1;
+  for (const line of text.split("\n")) {
+    const indent = line.search(/\S/);
+    if (indent === -1 || line.trimStart().startsWith("#")) continue;
+    if (block !== -1 && indent > block) {
+      out.push(line);
+      continue;
+    }
+    block = -1;
+    const key = /^\s*(?:-\s+)?(run|uses|script|before_script|command):\s*(.*)$/.exec(line);
+    if (!key) continue;
+    if (/^[|>]?[-+]?\s*$/.test(key[2] ?? "")) block = line.indexOf(key[1] ?? "");
+    else out.push(key[2] ?? "");
+  }
+  // In GitLab and CircleCI, a list under `script:` can sit at the same depth as its key.
+  if (!path.startsWith(".github/")) for (const m of text.matchAll(/^\s*-\s+(?![\w-]+:)(.+)$/gm)) if (m[1]) out.push(m[1]);
+  return out.filter((step) => !/^\s*-?\s*echo\b[^&|;]*$/.test(step));
+}
 
 function ciCheck(snapshot: Snapshot): CheckResult {
   const flows = [...snapshot.files].filter(([p]) => /^\.github\/workflows\/|^\.gitlab-ci\.yml$|^\.circleci\//.test(p));
@@ -91,7 +113,7 @@ function ciCheck(snapshot: Snapshot): CheckResult {
       findings: [{ check: "verified.ci", level: "fail", title: "Nothing checks the agent's work after it says it is done", fix: "Add a CI workflow that runs the same test command the instructions name.", source: "openai-harness" }],
     };
   }
-  const hit = flows.find(([, text]) => text.split("\n").some((line) => !/^\s*(#|name:|-\s*name:)/.test(line) && TEST_IN_CI.test(line)));
+  const hit = flows.find(([path, text]) => steps(path, text).some((step) => TEST_IN_CI.test(step)));
   if (hit) return { id: "verified.ci", earned: 1, note: `${hit[0]} runs tests.`, findings: [] };
   return {
     id: "verified.ci", earned: 0.4, note: "CI exists, but no test step was found in it.",
@@ -113,8 +135,9 @@ function enforcedCheck(snapshot: Snapshot): CheckResult {
   }
   for (const [test, label] of [
     [/^\.pre-commit-config\.yaml$/, "pre-commit"], [/^\.?lefthook\.ya?ml$/, "Lefthook"], [/^\.husky\/[^_.]/, "Husky hooks"],
-    [/^\.codex\/(rules\/|hooks\.json$)/, "Codex rules or hooks"], [/^\.agents\/hooks\.json$/, "Antigravity hooks"], [/^(\.github\/|docs\/)?CODEOWNERS$/, "CODEOWNERS"],
+    [/^\.codex\/(rules\/|hooks\.json$)/, "Codex rules or hooks"], [/^\.agents\/hooks\.json$/, "Antigravity hooks"],
   ] as const) if (snapshot.paths.some((p) => test.test(p))) found.push(label);
+  if ([...snapshot.files].some(([p, text]) => p.endsWith("CODEOWNERS") && /^\s*[^#\s]+\s+\S*@/m.test(text))) found.push("CODEOWNERS");
   if (found.length) return { id: "guarded.enforced", earned: 1, note: `Found ${found.join(", ")}.`, findings: [] };
   return {
     id: "guarded.enforced", earned: 0, note: "Every limit here is only text.",

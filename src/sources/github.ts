@@ -104,6 +104,8 @@ export async function githubSource(ref: RepoRef, options: { fetch?: typeof fetch
         if (options.signal?.aborted) throw error;
         throw new SourceError("network", `Could not read ${path} from GitHub.`);
       }
+      // Raw files of a private repository need the API, which is the only place the token goes.
+      if (res.status === 404 && options.token) return (await call(`${api}/contents/${encode(path)}?ref=${commit}`, "application/vnd.github.raw+json")).text();
       if (res.status === 404) return null;
       if (res.status === 429) throw new SourceError("limited", "GitHub is limiting file downloads. Try again in a few minutes.");
       if (!res.ok) throw new SourceError("network", `Could not read ${path} from GitHub (status ${res.status}).`);

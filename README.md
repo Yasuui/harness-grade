@@ -15,8 +15,12 @@ $ npx github:Yasuui/harness-grade vercel/next.js
   Antigravity  B   85  loads AGENTS.md (561 lines, ~6.0k tokens, cut short)
 
   Fix first
+  x 561 lines load on every run
+      AGENTS.md
+      Aim for under 200. Move detail to linked docs, path-scoped rules or skills.
   x Antigravity cuts a rule file at 24,000 bytes. AGENTS.md is 33,882.  [Antigravity]
       AGENTS.md:430  provider, such as a password manager or hardware-backed key.
+  ...
 ```
 
 No model is involved, so the same commit always gets the same grade.
@@ -71,7 +75,7 @@ Only `collect` does any I/O. Everything after it is a pure function of the snaps
 ## How much to trust it
 
 - **A high grade does not mean the agent will do better work.** [Research from ETH Zürich](https://arxiv.org/abs/2602.11988) found small gains at best from these files, and a higher cost. This tool checks that your instructions arrive, are true and are short. It does not measure their effect.
-- **It rarely accuses anyone wrongly.** Across 142 public repositories and about 10,000 references, it scored 8 as broken and 7 were. [How that was measured](docs/CALIBRATION.md).
+- **It rarely accuses anyone wrongly, and the evidence is thin.** On 142 public repositories and about 10,000 references, it reported 8 as broken. All 7 on the repositories it was tuned on were right. The only one on 50 fresh repositories was wrong. [How that was measured](docs/CALIBRATION.md).
 - **It misses about half.** When a path might belong to another repo or be an example, it stays quiet.
 - **It knows the documented defaults.** Your global files and custom limits can change what loads.
 

@@ -28,7 +28,8 @@ describe("paths", () => {
     ["a path from inside a package", "See `server/app.ts`.", "server/app.ts", "ok"],
     ["a dynamic route", "See `app/[slug]/page.tsx`.", "app/[slug]/page.tsx", "ok"],
     ["a line number", "See `src/old.ts:12`.", "src/old.ts", "suspect"],
-    ["a file to create", "Create `src/new-thing.ts` first.", "src/new-thing.ts", "unchecked"],
+    ["a file to create", "Create `src/widget.ts` first.", "src/widget.ts", "unchecked"],
+    ["a dead link to a name used elsewhere", "[a](src/app.ts)", "src/app.ts", "broken"],
     ["a placeholder", "Copy `src/path/to/file.ts`.", "src/path/to/file.ts", "unchecked"],
     ["a shouted placeholder", "Copy `src/YOUR_NAME.ts`.", "src/YOUR_NAME.ts", "unchecked"],
     ["snake case, which is not a placeholder", "See `src/flow_engine.py`.", "src/flow_engine.py", "suspect"],
@@ -74,6 +75,11 @@ describe("commands", () => {
     ["bash scripts/release.sh", "bash scripts/release.sh", "ok"],
     ["bash scripts/gone.sh", "bash scripts/gone.sh", "suspect"],
     ["cargo test", "cargo test", "broken"],
+    ["yarn run eslint .", "yarn run eslint .", "unchecked"],
+    ["yarn run docs:build", "yarn run docs:build", "broken"],
+    ["go install x@latest", "go install x@latest", "unchecked"],
+    ["go test ./...", "go test ./...", "broken"],
+    ["make -j 4 build", "make -j 4 build", "ok"],
     ["npm run <name>", "npm run <name>", "unchecked"],
   ];
   for (const [text, key, status] of cases) it(`${text} is ${status}`, async () => assert.equal((await check(`\`${text}\``))[key], status));
@@ -85,6 +91,17 @@ describe("commands", () => {
     const block = "```sh\nbash scripts/gone.sh all\n```";
     assert.equal((await check(`From an \`acme/tools\` checkout:\n\n${block}`))["bash scripts/gone.sh all"], "unchecked");
     assert.equal((await check(`To release:\n\n${block}`))["bash scripts/gone.sh all"], "suspect");
+  });
+  it("does not read prose as commands", async () => {
+    assert.deepEqual(await check("```\nmake sure the tests pass\ngo to the settings page\njust do it\n```\n[type](scope): summary"), { "make sure the tests pass": "unchecked", "go to the settings page": "unchecked", "just do it": "unchecked" });
+    assert.equal((await check("```\n$ make deploy\n```"))["make deploy"], "broken");
+  });
+  it("sees through a script that does nothing", async () => {
+    const idle = JSON.stringify({ scripts: { test: 'echo "Error: no test specified" && exit 1', build: "true", ok: "echo a && tsc" } });
+    assert.deepEqual(await check("`npm test` `npm run build` `npm run ok`", { "package.json": idle }), { "npm test": "broken", "npm run build": "broken", "npm run ok": "ok" });
+  });
+  it("does not guess about targets named by a variable", async () => {
+    assert.equal((await check("`make lint`", { Makefile: "$(TOOLS):\n\tx\n" }))["make lint"], "unchecked");
   });
   it("does not guess when a Makefile includes others", async () => {
     assert.equal((await check("`make deploy`", { Makefile: "include common.mk\nbuild:\n" }))["make deploy"], "unchecked");

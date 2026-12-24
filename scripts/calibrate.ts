@@ -20,7 +20,7 @@ const pin = process.argv.includes("--pin");
 const cache = process.env["CALIBRATE_DIR"] ?? join(tmpdir(), "harness-grade-calibration");
 mkdirSync(cache, { recursive: true });
 
-const WANTED = ["AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "GEMINI.md", "package.json", "Makefile", "makefile", "GNUmakefile", "justfile", "Justfile", ".justfile", "/.gitignore", "/.claude/", "/.agents/rules/", "/.agent/rules/", "/.github/workflows/", "/.gitlab-ci.yml", "/.circleci/"];
+const WANTED = ["AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "GEMINI.md", "package.json", "Makefile", "makefile", "GNUmakefile", "justfile", "Justfile", ".justfile", "/.gitignore", "/.claude/", "/.agents/rules/", "/.agent/rules/", "/.github/workflows/", "/.gitlab-ci.yml", "/.circleci/", "CODEOWNERS", "CLAUDE.local.md"];
 
 function git(dir: string, ...args: string[]): string {
   return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", maxBuffer: 512 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
@@ -56,7 +56,8 @@ function open(entry: Entry): RepoSource {
  * Recall. Takes every path the engine confirmed, deletes it from the listing, and asks whether the
  * engine now calls it broken. Everything else in the repository stays the same.
  */
-function deletions(snapshot: Snapshot): { caught: number; tried: number } {
+function deletions(snapshot: Snapshot): { proved: number; caught: number; tried: number } {
+  let proved = 0;
   let caught = 0;
   let tried = 0;
   const whole = ground(snapshot);
@@ -69,27 +70,31 @@ function deletions(snapshot: Snapshot): { caught: number; tried: number } {
       if (left.length === snapshot.paths.length || !left.includes(file)) continue;
       tried++;
       const after = checkFile(file, text, { ...whole, tree: new Tree(left) }).paths.find((r) => r.text === ref.text);
+      if (after?.status === "broken") proved++;
       if (after?.status === "broken" || after?.status === "suspect") caught++;
     }
   }
-  return { caught, tried };
+  return { proved, caught, tried };
 }
 
-const recall = { caught: 0, tried: 0 };
+const recall = { proved: 0, caught: 0, tried: 0 };
 const rows: string[] = [];
 const refs: { key: string; excerpt: string }[] = [];
+let scored = 0;
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
 for (const entry of saved.repos) {
   if (only && entry.repo !== only && entry.set !== only) continue;
   const snapshot = await collect(open(entry));
   const report = grade(snapshot);
+  scored += report.findings.filter((f) => f.check.startsWith("true.") && f.line).length;
   const known = ground(snapshot);
   const suspects = new Set([...snapshot.files].filter(([p]) => isInstruction(p)).flatMap(([p, text]) => {
     const found = checkFile(p, text, known);
     return [...found.paths, ...found.commands].filter((r) => r.status === "suspect").map((r) => `${r.file}:${r.line}`);
   }));
   if (process.argv.includes("--recall")) {
-    const { caught, tried } = deletions(snapshot);
+    const { proved, caught, tried } = deletions(snapshot);
+    recall.proved += proved;
     recall.caught += caught;
     recall.tried += tried;
   }
@@ -107,6 +112,6 @@ for (const { key, excerpt } of refs) {
   tally[label] = (tally[label] ?? 0) + 1;
   if (process.argv.includes("--list") || label === "unlabelled") console.log(`${label}\t${key}\n\t\t${excerpt}`);
 }
-console.log(`\nBroken references: ${refs.length}. ${Object.entries(tally).map(([k, n]) => `${k}: ${n}`).join(", ")}`);
-if (recall.tried) console.log(`Deleted paths noticed: ${recall.caught} of ${recall.tried}`);
+console.log(`\nBroken references: ${refs.length}, ${scored} of them in files that count toward a score. ${Object.entries(tally).map(([k, n]) => `${k}: ${n}`).join(", ")}`);
+if (recall.tried) console.log(`Deleted paths noticed: ${recall.caught} of ${recall.tried}, ${recall.proved} of them as broken`);
 if (pin) writeFileSync(file, `${JSON.stringify(saved, null, 2)}\n`);

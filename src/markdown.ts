@@ -116,7 +116,8 @@ export function scan(text: string): Scan {
       comment = false;
     }
     const open = FENCE.exec(raw);
-    if (open?.[1]) {
+    // ```npm test``` on one line is inline code, not the start of a block.
+    if (open?.[1] && !(open[1].startsWith("`") && raw.slice(open[0].length).includes("`"))) {
       fence = { mark: open[1], lang: (open[2] ?? "").toLowerCase() };
       continue;
     }

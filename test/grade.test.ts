@@ -70,6 +70,8 @@ describe("grade", () => {
   it("knows a CI file without tests from one that runs them", async () => {
     const share = async (yaml: string) => agent(await gradeFiles({ ...GOOD, ".github/workflows/ci.yml": yaml }), "codex").checks.find((c) => c.id === "verified.ci")?.earned;
     assert.equal(await share("steps:\n  - run: pnpm test:unit\n"), 1);
+    assert.equal(await share("steps:\n  - run: |\n      npm ci\n      npm test\n"), 1);
+    assert.equal(await share("jobs:\n  test:\n    name: run tests\n    steps:\n      - run: echo test\n"), 0.4);
     assert.equal(await share("name: test\nsteps:\n  - run: echo hi\n"), 0.4);
   });
 
@@ -91,5 +93,19 @@ describe("grade", () => {
     const started = performance.now();
     await gradeFiles({ ...GOOD, "docs/AGENTS.md": `${"`a ".repeat(60_000)}\n${"[a](".repeat(20_000)}\n${"<!-- ".repeat(20_000)}\n${"in a-".repeat(30_000)}` });
     assert.ok(performance.now() - started < 3000);
+  });
+
+  it("stays fast on many commands and on one endless line", async () => {
+    const started = performance.now();
+    const many = `\`\`\`bash\n${Array.from({ length: 4000 }, (_, i) => `make t${i}`).join("\n")}\n\`\`\``;
+    await gradeFiles({ ...GOOD, Makefile: "a:\n", "docs/AGENTS.md": many, "src/AGENTS.md": `${"a-".repeat(60_000)} \`src/gone.ts\` ${"a-".repeat(60_000)}` });
+    assert.ok(performance.now() - started < 3000, `${Math.round(performance.now() - started)} ms`);
+  });
+
+  it("does not count empty gestures as limits", async () => {
+    const report = await gradeFiles({ ...GOOD, "AGENTS.md": "Run `npm test`. Don't worry.", CODEOWNERS: "# nobody\n", ".claude/settings.json": "{}" });
+    const checks = agent(report, "codex").checks;
+    assert.equal(checks.find((c) => c.id === "guarded.stated")?.earned, 0);
+    assert.equal(checks.find((c) => c.id === "guarded.enforced")?.earned, 0);
   });
 });

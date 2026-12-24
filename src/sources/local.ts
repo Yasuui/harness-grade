@@ -13,7 +13,9 @@ async function gitFiles(root: string): Promise<string[] | null> {
   try {
     // fsmonitor is switched off because it is a command that a repository's own config can set.
     const { stdout } = await run("git", ["-c", "core.fsmonitor=false", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"], { maxBuffer: 256 * 1024 * 1024 });
-    return [...new Set(stdout.split("\0").filter(Boolean))];
+    const gone = await run("git", ["-c", "core.fsmonitor=false", "-C", root, "ls-files", "-z", "--deleted"], { maxBuffer: 256 * 1024 * 1024 });
+    const deleted = new Set(gone.stdout.split("\0"));
+    return [...new Set(stdout.split("\0").filter((path) => path && !deleted.has(path)))];
   } catch {
     return null;
   }
@@ -24,7 +26,7 @@ async function walk(root: string): Promise<string[]> {
   const stack = [root];
   while (stack.length && out.length < MAX_WALK) {
     const dir = stack.pop() ?? root;
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
+    for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
       const full = join(dir, entry.name);
       if (entry.isDirectory()) {
         if (!SKIP.has(entry.name)) stack.push(full);
@@ -45,10 +47,10 @@ export async function localSource(folder: string): Promise<RepoSource> {
   const paths: string[] = [];
   // Stat only the files that could matter, so large repositories stay fast.
   for (const path of listed) {
-    if (/\.(mdc?|json|ya?ml|txt)$|[Mm]akefile$|[Jj]ustfile$|^\.gitignore$/.test(path)) {
+    if (/\.(mdc?|json|ya?ml|txt)$|[Mm]akefile$|[Jj]ustfile$|^\.gitignore$|CODEOWNERS$/.test(path)) {
       const stat = await lstat(join(root, path)).catch(() => null);
-      if (!stat) continue; // Deleted in the working tree but still in the index.
-      if (stat.isSymbolicLink()) linkPaths.add(path);
+      if (stat?.isSymbolicLink()) linkPaths.add(path);
+      else if (!stat?.isFile()) continue; // Reading a pipe or a device would never finish.
     }
     paths.push(path);
   }

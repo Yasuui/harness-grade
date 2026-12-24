@@ -1,6 +1,6 @@
 import { followLink, importsOf, includesOf, textOf } from "./collect.ts";
 import { byteLength, countLines, frontmatter } from "./markdown.ts";
-import { baseOf } from "./paths.ts";
+import { baseOf, dirOf } from "./paths.ts";
 import type { AgentId, AgentLoad, LoadedFile, Snapshot } from "./types.ts";
 
 /** Codex stops adding instructions here by default (project_doc_max_bytes). */
@@ -33,6 +33,12 @@ function lineAtByte(text: string, offset: number): number {
   return line;
 }
 
+/** What to write after @ in one root file to import another. */
+function importFrom(from: string, target: string): string {
+  if (dirOf(from) === dirOf(target)) return baseOf(target);
+  return dirOf(from) ? `../${target}` : target;
+}
+
 function claude(snapshot: Snapshot): AgentLoad {
   const loaded: LoadedFile[] = [];
   const skipped: AgentLoad["skipped"] = [];
@@ -48,7 +54,7 @@ function claude(snapshot: Snapshot): AgentLoad {
     if (hop < IMPORT_HOPS) for (const target of importsOf(real, text)) add(target, "import", hop + 1);
   };
 
-  const own = ["CLAUDE.md", ".claude/CLAUDE.md"].filter((p) => filled(snapshot, p));
+  const own = ["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"].filter((p) => filled(snapshot, p));
   const shared = ["AGENTS.md", ".claude/AGENTS.md"].filter((p) => filled(snapshot, p));
   for (const path of own.length ? own : shared) add(path, "entry");
   if (own.length) {
@@ -59,7 +65,7 @@ function claude(snapshot: Snapshot): AgentLoad {
       skipped.push({
         path,
         reason: `Claude Code reads ${own.join(" and ")} instead of ${path}, and nothing imports it.`,
-        fix: `Add a line with @${baseOf(path)} to ${own[0]}, or delete ${own[0]} if ${path} covers it.`,
+        fix: `Add a line with @${importFrom(own[0] ?? "", path)} to ${own[0]}, or delete ${own[0]} if ${path} covers it.`,
         source: "claude-memory",
       });
     }
@@ -135,11 +141,15 @@ function antigravity(snapshot: Snapshot): AgentLoad {
       });
     }
     loaded.push(file);
+    let room = Math.max(0, ANTIGRAVITY_CAP - file.keptBytes);
     for (const p of included) {
       const target = followLink(snapshot, p);
       if (seen.has(target)) continue;
       seen.add(target);
-      loaded.push(load(p, "import", snapshot.files.get(target) ?? ""));
+      const extra = load(p, "import", snapshot.files.get(target) ?? "");
+      extra.keptBytes = Math.min(extra.bytes, room);
+      room -= extra.keptBytes;
+      loaded.push(extra);
     }
   };
 

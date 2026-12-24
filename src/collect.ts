@@ -22,7 +22,7 @@ const IGNORED_DIR = /(^|\/)(node_modules|vendor|third_party|\.git|dist|build|\.n
 export function isInstruction(path: string): boolean {
   if (IGNORED_DIR.test(path)) return false;
   const base = baseOf(path);
-  if (/^(AGENTS|AGENTS\.override|CLAUDE|GEMINI)\.md$/.test(base)) return true;
+  if (/^(AGENTS|AGENTS\.override|CLAUDE|CLAUDE\.local|GEMINI)\.md$/.test(base)) return true;
   return /^\.agents?\/rules\/[^/]+\.md$/.test(path) || /^\.claude\/rules\/.+\.md$/.test(path);
 }
 
@@ -34,6 +34,7 @@ function isConfig(path: string): boolean {
 function isPolicy(path: string): boolean {
   return (
     path === ".gitignore" ||
+    /^(\.github\/|docs\/)?CODEOWNERS$/.test(path) ||
     path === ".claude/settings.json" ||
     path === ".gitlab-ci.yml" ||
     path === ".circleci/config.yml" ||
@@ -81,7 +82,7 @@ export async function collect(source: RepoSource): Promise<Snapshot> {
   await loadAll([...instructions.slice(0, MAX_FILES), ...configs.slice(0, MAX_CONFIGS), ...source.paths.filter(isPolicy)]);
 
   // Imports can point at files that are not instruction files themselves.
-  let frontier = instructions.slice(0, MAX_FILES).filter((p) => /(AGENTS|CLAUDE|GEMINI)\.md$|^\.(claude|agents?)\/rules\//.test(p));
+  let frontier = instructions.slice(0, MAX_FILES).filter((p) => /(AGENTS|CLAUDE|CLAUDE\.local|GEMINI)\.md$|^\.(claude|agents?)\/rules\//.test(p));
   for (let hop = 0; hop < 4 && frontier.length; hop++) {
     const next = new Set<string>();
     for (const path of frontier) {

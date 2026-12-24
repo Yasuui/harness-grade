@@ -13,7 +13,7 @@ function sentence(report: Report): string {
   const broken = paths.broken + commands.broken;
   if (!report.agents.some((a) => a.load.loaded.length)) return "No agent loads any instructions from the root of this repository.";
   if (!checked) return "Nothing in the instructions could be checked against the repository.";
-  return `${count(checked, "path or command", "paths and commands")} checked against the code. ${broken ? `${broken} ${broken === 1 ? "does" : "do"} not exist.` : "All of them exist."}`;
+  return `${count(checked, "path or command", "paths and commands")} checked against the code. ${broken ? `${broken} ${broken === 1 ? "does" : "do"} not exist.` : paths.suspect + commands.suspect ? `${paths.suspect + commands.suspect} more ${paths.suspect + commands.suspect === 1 ? "is" : "are"} worth a look.` : "All of them exist."}`;
 }
 
 function Agent({ data, max }: { data: AgentReport; max: number }) {

@@ -43,7 +43,10 @@ const ELSEWHERE =
 /** "Prettier's `src/x.js`" and "in grafana-enterprise `pkg/x`" both name an owner right before the path. */
 const OWNER_BEFORE = /(\b[A-Z][\w.-]*['’]s|\b(in|from|of) (?!(?:the|this|our|a|an|each|file|files|folder|directory|dir|path|package|module|and|or|either|under|both|e\.g)\b)[\w@/]+-[\w@/-]+)\s*[("]?\s*$/;
 const EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".rs", ".go", ".md", ".mdx"];
-const SHELL = new Set(["", "bash", "sh", "shell", "zsh", "console", "terminal", "text", "fish"]);
+const SHELL = new Set(["bash", "sh", "shell", "zsh", "console", "terminal", "fish"]);
+/** Blocks with no language hold prose as often as commands, so a miss in one proves nothing without a $ prompt. */
+const MAYBE_SHELL = new Set(["", "text", "txt"]);
+const MAX_CONTEXT = 1_500;
 
 const isPlaceholder = (path: string) => PLACEHOLDER.test(path) || SHOUTED.test(path);
 
@@ -99,8 +102,8 @@ function lookUp(candidate: string, look: Look, strict: boolean): RefStatus {
   if (!tries.length) return "unchecked";
   if (tries.some((p) => exists(p, tree))) return "ok";
   if (tries.some((p) => tree.isOpaque(p) || isIgnored(p, look.ignored))) return "unchecked";
+  if (strict) return "broken"; // A link has one meaning. Finding the same name elsewhere does not make it work.
   if (!clean.startsWith("..") && tree.hasAnywhere(clean)) return "ok";
-  if (strict) return "broken";
   const segments = clean.split("/");
   // Inline code: only a claim about this repository when its first folder is really here.
   const first = segments[0] ?? "";
@@ -135,6 +138,8 @@ function movedTo(candidate: string, dir: string, tree: Tree): string | null {
 /** Scripts, make targets and just recipes that the repository defines. */
 export type Tasks = {
   scripts: Set<string>;
+  /** Scripts that exist but do nothing, such as the one `npm init` writes. */
+  idle: Set<string>;
   hasPackageJson: boolean;
   scriptsComplete: boolean;
   make: Set<string> | null;
@@ -143,8 +148,11 @@ export type Tasks = {
   justOpen: boolean;
 };
 
+const IDLE = /^\s*(true|:|exit 0|echo\b[^&|;]*(&&\s*exit [01])?)\s*$/;
+
 export function readTasks(snapshot: Snapshot): Tasks {
   const scripts = new Set<string>();
+  const idle = new Set<string>();
   let packages = 0;
   let read = 0;
   let make: Set<string> | null = null;
@@ -161,7 +169,10 @@ export function readTasks(snapshot: Snapshot): Tasks {
       try {
         const parsed: unknown = JSON.parse(text);
         const found = parsed && typeof parsed === "object" && "scripts" in parsed ? parsed.scripts : null;
-        if (found && typeof found === "object") for (const name of Object.keys(found)) scripts.add(name);
+        if (found && typeof found === "object") for (const [name, body] of Object.entries(found)) {
+          if (typeof body === "string" && IDLE.test(body)) idle.add(name);
+          else scripts.add(name);
+        }
       } catch {
         read--; // Unparseable: treat its scripts as unknown.
       }
@@ -169,7 +180,7 @@ export function readTasks(snapshot: Snapshot): Tasks {
       make ??= new Set();
       if (text === undefined) makeOpen = true;
       else {
-        if (/^\s*-?include\s|^[^\s#:=]*%[^:=]*:|\$\(eval/m.test(text)) makeOpen = true;
+        if (/^\s*-?include\s|^[^\s#:=]*%[^:=]*:|\$\(eval|^\$[({][^\n]*:/m.test(text)) makeOpen = true;
         for (const m of text.matchAll(/^([\w./ -]+?)\s*::?(?!=)/gm)) for (const name of (m[1] ?? "").split(/\s+/)) if (name) make.add(name);
       }
     } else if (/^\.?[Jj]ustfile$/.test(base)) {
@@ -182,7 +193,7 @@ export function readTasks(snapshot: Snapshot): Tasks {
       }
     }
   }
-  return { scripts, hasPackageJson: packages > 0, scriptsComplete: read === packages, make, just, makeOpen, justOpen };
+  return { scripts, idle, hasPackageJson: packages > 0, scriptsComplete: read === packages, make, just, makeOpen, justOpen };
 }
 
 const TEST_WORD = /(^|[\s:/_-])(tests?|testonly|pytest|vitest|jest|nextest|rspec|playwright|unittest|ctest|verify|e2e)(?=$|[\s:/_.-])/i;
@@ -218,16 +229,18 @@ function judge(words: string[], tasks: Tasks, look: Look): Verdict {
     const script = explicit ? second : first === "t" ? "test" : first;
     if (!script) return { status: "unchecked" };
     if (tasks.scripts.has(script)) return { status: "ok" };
+    if (tasks.idle.has(script)) return { status: "broken", why: `the "${script}" script does nothing` };
     // "pnpm vitest" runs a binary and "pnpm install" is built in, so only a named script can be wrong.
     if (!explicit && !(script === "test" && tool !== "bun")) return { status: "unchecked" };
-    if (explicit && /[./]/.test(script)) return { status: "unchecked" };
+    // `yarn run` and `bun run` also run installed binaries, so only a name like build:docs must be a script.
+    if (explicit && (/[./]/.test(script) || (/^(yarn|bun)$/.test(tool) && !script.includes(":")))) return { status: "unchecked" };
     if (!tasks.hasPackageJson) return { status: "broken", why: "the repository has no package.json" };
     if (!tasks.scriptsComplete) return { status: "unchecked" };
     return { status: "broken", why: `no package.json defines a "${script}" script` };
   }
 
   if (tool === "make" || tool === "just") {
-    const targets = rest.filter((w, i) => !/^-|=/.test(w) && !/^-[Cf]$/.test(rest[i - 1] ?? ""));
+    const targets = rest.filter((w, i) => !/^-|=|^\d+$/.test(w) && !/^-[Cf]$/.test(rest[i - 1] ?? ""));
     const defined = tool === "make" ? tasks.make : tasks.just;
     const open = tool === "make" ? tasks.makeOpen : tasks.justOpen;
     const target = targets[0];
@@ -246,6 +259,8 @@ function judge(words: string[], tasks: Tasks, look: Look): Verdict {
   }
 
   const need = NEEDS[tool];
+  // `go install x@latest` and `cargo install y` set up a tool and need no project.
+  if (/^(go|cargo|dotnet|mix)$/.test(tool) && !/^(test|build|run|check|clippy|fmt|vet|bench|nextest|generate|doc|compile|format)$/.test(rest.find((w) => !/^[-+]/.test(w)) ?? "")) return { status: "unchecked" };
   if (need) return look.tree.find((p) => need[0].test(p)).length ? { status: "ok" } : { status: "broken", why: `the repository has no ${need[1]}` };
   return { status: "unchecked" };
 }
@@ -263,30 +278,44 @@ export function splitCommands(line: string): string[][] {
     .filter((words) => words[0] && TOOLS.test(words[0]));
 }
 
-function isFenced(lines: string[], line: number): boolean {
-  let open = false;
-  for (let i = 0; i < line - 1; i++) if (/^\s*(`{3,}|~{3,})/.test(lines[i] ?? "")) open = !open;
-  return open;
+/** For each line, the number of the line that opened the code block it is in, or 0. */
+function fences(lines: string[]): number[] {
+  let open = 0;
+  return lines.map((line, i) => {
+    const mark = /^\s*(`{3,}|~{3,})/.test(line);
+    const inside = open;
+    if (mark) open = open ? 0 : i + 1;
+    return inside;
+  });
+}
+
+/** Keeps the part of a long line that surrounds the reference, so one huge line cannot slow every check. */
+function near(line: string, said: string): string {
+  if (line.length <= MAX_CONTEXT) return line;
+  const at = Math.max(0, line.indexOf(said));
+  return line.slice(Math.max(0, at - MAX_CONTEXT / 2), at + MAX_CONTEXT / 2);
 }
 
 /** The text that says what a reference is about: its paragraph or list item so far, and the header of its table. */
-function around(lines: string[], line: number): string {
-  const own = lines[line - 1] ?? "";
+function around(lines: string[], fenced: number[], line: number, said: string): string {
+  const own = near(lines[line - 1] ?? "", said);
+  const cut = (text: string | undefined) => (text ?? "").slice(-MAX_CONTEXT);
   if (own.trimStart().startsWith("|")) {
     let top = line - 1;
-    while (top > 0 && (lines[top - 1] ?? "").trimStart().startsWith("|")) top--;
-    return `${lines[top] ?? ""} ${own}`;
+    while (top > 0 && line - top < 200 && (lines[top - 1] ?? "").trimStart().startsWith("|")) top--;
+    return `${cut(lines[top])} ${own}`;
   }
   // A command block takes its meaning from the paragraph that introduces it.
   let end = line;
-  while (end > 1 && isFenced(lines, end)) end--;
-  if (end !== line) {
-    end--; // The line that opens the block.
+  const opener = fenced[line - 1] ?? 0;
+  if (opener) {
+    end = opener - 1;
     while (end > 1 && !(lines[end - 1] ?? "").trim()) end--;
   }
-  let top = end - 1;
+  let top = Math.max(0, end - 1);
   while (top > 0 && end - top < 6 && !/^\s*([-*+]|\d+[.)])\s/.test(lines[top] ?? "") && (lines[top - 1] ?? "").trim() && !/^\s*#/.test(lines[top - 1] ?? "")) top--;
-  return `${lines.slice(top, end).join(" ")} ${own}`;
+  const before = lines.slice(top, opener ? end : end - 1).map(cut).join(" ").slice(-MAX_CONTEXT);
+  return `${before} ${own}`;
 }
 
 /** True when the text names another repository, such as `acme/charts`, so its paths are not ours to check. */
@@ -308,6 +337,7 @@ export function ground(snapshot: Snapshot): Grounding {
 
 export function checkFile(path: string, text: string, { tree, ignored, tasks }: Grounding): FileRefs {
   const { tokens, lines } = scan(text);
+  const fenced = fences(lines);
   const look: Look = { tree, ignored, dir: dirOf(path) };
   const paths = new Map<string, Ref>();
   const commands = new Map<string, Command>();
@@ -316,8 +346,8 @@ export function checkFile(path: string, text: string, { tree, ignored, tasks }: 
     let status = lookUp(candidate, look, strict);
     let now: string | null = null;
     if (status === "broken" || status === "suspect") {
-      const close = `${lines[token.line - 2] ?? ""} ${lines[token.line - 1] ?? ""}`;
-      if (isPlaceholder(candidate) || (token.kind !== "link" && (HEDGED.test(close) || namesOtherRepo(around(lines, token.line), token.text, tree)))) status = "unchecked";
+      const close = `${(lines[token.line - 2] ?? "").slice(-MAX_CONTEXT)} ${near(lines[token.line - 1] ?? "", token.text)}`;
+      if (isPlaceholder(candidate) || (token.kind !== "link" && (HEDGED.test(close) || namesOtherRepo(around(lines, fenced, token.line, token.text), token.text, tree)))) status = "unchecked";
       else {
         now = movedTo(candidate, look.dir, tree);
         if (now) status = "broken";
@@ -327,7 +357,8 @@ export function checkFile(path: string, text: string, { tree, ignored, tasks }: 
   };
 
   for (const token of tokens) {
-    if (token.kind === "fence" && !SHELL.has(token.lang ?? "")) continue;
+    const loose = token.kind === "fence" && MAYBE_SHELL.has(token.lang ?? "") && !/^\$\s/.test(token.text);
+    if (token.kind === "fence" && !SHELL.has(token.lang ?? "") && !MAYBE_SHELL.has(token.lang ?? "")) continue;
     if (token.kind === "span" || token.kind === "fence") {
       // One bare path in backticks is a path. It is a command when it starts with ./ or has arguments.
       const found = splitCommands(token.text).filter((words) => words.length > 1 || !/^(\.\.|[\w.-]+)\//.test(words[0] ?? "") || token.kind === "fence");
@@ -337,7 +368,7 @@ export function checkFile(path: string, text: string, { tree, ignored, tasks }: 
         const said = words.join(" ");
         if (commands.has(said)) continue;
         let { status, why } = judge(words, tasks, look);
-        if ((status === "broken" || status === "suspect") && (HEDGED.test(lines[token.line - 1] ?? "") || namesOtherRepo(around(lines, token.line), said, tree))) [status, why] = ["unchecked", undefined];
+        if ((status === "broken" || status === "suspect") && (loose || HEDGED.test(near(lines[token.line - 1] ?? "", said)) || namesOtherRepo(around(lines, fenced, token.line, said), said, tree))) [status, why] = ["unchecked", undefined];
         commands.set(said, {
           kind: "command", status, text: said, file: path, line: token.line, ...(why ? { why } : {}),
           tests: TEST_WORD.test(said), checks: CHECK_WORD.test(said),
@@ -351,7 +382,8 @@ export function checkFile(path: string, text: string, { tree, ignored, tasks }: 
       continue;
     }
     if (token.kind === "span" && !token.text.includes("/")) continue;
-    if (token.kind === "link" && /^(#|[a-z][a-z+.-]*:)/i.test(token.text)) continue;
+    // A target with no dot and no slash is usually not a link at all, as in [type](scope): summary.
+    if (token.kind === "link" && (/^(#|[a-z][a-z+.-]*:)/i.test(token.text) || !/[./]/.test(token.text))) continue;
     if (token.kind === "span" && token.text.startsWith("..")) continue; // Relative to some other file.
     const candidate = pathCandidate(token.text);
     if (candidate) addPath(token, candidate, token.kind === "link");

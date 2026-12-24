@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -46,6 +46,13 @@ describe("githubSource", () => {
     assert.equal(seen.filter((s) => s.url.startsWith("https://api.github.com/")).length, 2);
     for (const { url, auth } of seen) assert.equal(auth, url.startsWith("https://api.github.com/") ? "Bearer secret" : null, url);
   });
+  it("reads a private repository through the API when there is a token", async () => {
+    const { get, seen } = fakeGitHub([{ path: "AGENTS.md", type: "blob" }], {});
+    const api = (async (input: string | URL | Request, init?: RequestInit) => (String(input).includes("/contents/AGENTS.md") ? new Response("private") : get(input, init))) as typeof fetch;
+    const snapshot = await collect(await githubSource({ owner: "a", repo: "b" }, { fetch: api, token: "secret" }));
+    assert.equal(snapshot.files.get("AGENTS.md"), "private");
+    assert.ok(seen.every((s) => s.auth === null || s.url.startsWith("https://api.github.com/")));
+  });
   it("explains what went wrong", async () => {
     const code = (res: () => Response) => githubSource({ owner: "a", repo: "b" }, { fetch: fakeGitHub([], {}, { commit: res }).get }).then(() => "none", (e: unknown) => (e as SourceError).code);
     assert.equal(await code(() => new Response("", { status: 404 })), "missing");
@@ -82,6 +89,42 @@ describe("local folder and CLI", () => {
   it("does not follow a link out of the folder", async () => {
     const snapshot = await collect(await localSource(join(dir, "repo")));
     assert.ok(![...snapshot.files.values()].includes("outside"));
+  });
+  it("does not run a command from the repository's git config", () => {
+    const evil = join(dir, "evil");
+    mkdirSync(evil);
+    execFileSync("git", ["init", "-q", evil]);
+    writeFileSync(join(evil, "AGENTS.md"), "x");
+    writeFileSync(join(evil, "hook.sh"), `#!/bin/sh\ntouch "${join(dir, "ran")}"\n`, { mode: 0o755 });
+    execFileSync("git", ["-C", evil, "config", "core.fsmonitor", join(evil, "hook.sh")]);
+    assert.equal(cli(evil).code, 0);
+    assert.equal(existsSync(join(dir, "ran")), false);
+  });
+  it("skips a pipe, and a file deleted from the working tree", async () => {
+    const odd = join(dir, "odd");
+    mkdirSync(join(odd, "src"), { recursive: true });
+    execFileSync("mkfifo", [join(odd, "AGENTS.md")]);
+    assert.equal(cli(odd).code, 0);
+    const repo = join(dir, "deleted");
+    mkdirSync(join(repo, "src"), { recursive: true });
+    execFileSync("git", ["init", "-q", repo]);
+    writeFileSync(join(repo, "src", "a.ts"), "");
+    writeFileSync(join(repo, "src", "b.ts"), "");
+    execFileSync("git", ["-C", repo, "add", "."]);
+    rmSync(join(repo, "src", "a.ts"));
+    assert.deepEqual((await localSource(repo)).paths, ["src/b.ts"]);
+  });
+  it("stops the runner from acting on text it quotes", () => {
+    const evil = join(dir, "inject");
+    mkdirSync(join(evil, "::error title=pwn::x"), { recursive: true });
+    writeFileSync(join(evil, "AGENTS.md"), "##[error]hi [x](docs/gone.md)\n");
+    writeFileSync(join(evil, "::error title=pwn::x", "AGENTS.md"), "[x](docs/gone.md)\n");
+    const lines = cli(evil, "--format", "github").out.split("\n");
+    const from = lines.findIndex((l) => l.startsWith("::stop-commands::"));
+    const token = lines[from]?.split("::")[2];
+    const to = lines.indexOf(`::${token}::`);
+    assert.ok(from !== -1 && to > from && (token?.length ?? 0) > 20);
+    for (const [i, line] of lines.entries()) if ((i < from || i > to) && line.trim()) assert.match(line, /^::(error|warning) (file=[^:]*|title=)/);
   });
   it("uses exit codes a pipeline can rely on", () => {
     const repo = join(dir, "repo");
