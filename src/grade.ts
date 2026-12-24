@@ -96,7 +96,7 @@ function steps(path: string, text: string): string[] {
     const key = /^\s*(?:-\s+)?(run|uses|script|before_script|command):\s*(.*)$/.exec(line);
     if (!key) continue;
     if (/^[|>]?[-+]?\s*$/.test(key[2] ?? "")) block = line.indexOf(key[1] ?? "");
-    else out.push(key[2] ?? "");
+    else out.push((key[2] ?? "").replace(/^(["'])(.*)\1\s*$/, "$2")); // A YAML value may be quoted.
   }
   // In GitLab and CircleCI, a list under `script:` can sit at the same depth as its key.
   if (!path.startsWith(".github/")) for (const m of text.matchAll(/^\s*-\s+(?![\w-]+:)(.+)$/gm)) if (m[1]) out.push(m[1]);

@@ -112,6 +112,9 @@ describe("grade", () => {
     for (const step of ["cd app && npm test", "CI=1 npm test", "if true; then make test; fi", "./scripts/test.sh", "docker compose run tests"]) {
       assert.equal(await share(`steps:\n  - run: ${step}\n`), 1, step);
     }
+    assert.equal(await share('steps:\n  - run: "echo tests"\n'), 0.4);
+    assert.equal(await share("steps:\n  - run: 'cd tests'\n"), 0.4);
+    assert.equal(await share('steps:\n  - run: "npm test"\n'), 1);
     assert.equal(await share("name: test\nsteps:\n  - run: echo hi\n"), 0.4);
   });
 

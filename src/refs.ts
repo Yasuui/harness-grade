@@ -219,6 +219,13 @@ const NEEDS: Record<string, [RegExp, string]> = {
   dotnet: [/\.(sln|slnx|csproj|fsproj)$/, ".NET project files"],
 };
 
+/** Options of npm, make and just that take no value. After any other option, the next word may be its value. */
+const PLAIN_FLAG = /^(-[skBinqwerd]|-j\d*|--(silent|quiet|if-present|recursive|parallel|workspaces|keep-going|always-make|dry-run|just-print|ignore-errors|no-print-directory|verbose|yes))$/;
+const maybeValue = (rest: string[], word: string): boolean => {
+  const before = rest[rest.indexOf(word) - 1] ?? "";
+  return /^-[^=]*$/.test(before) && !PLAIN_FLAG.test(before);
+};
+
 type Verdict = { status: RefStatus; why?: string };
 
 function judge(words: string[], tasks: Tasks, look: Look): Verdict {
@@ -248,6 +255,7 @@ function judge(words: string[], tasks: Tasks, look: Look): Verdict {
     if (!explicit && !(script === "test" && tool !== "bun")) return { status: "unchecked" };
     // `yarn run` and `bun run` also run installed binaries, so only a name like build:docs must be a script.
     if (explicit && (/[./]/.test(script) || (/^(yarn|bun)$/.test(tool) && !script.includes(":")))) return { status: "unchecked" };
+    if (maybeValue(rest, script)) return { status: "unchecked" };
     if (!tasks.hasPackageJson) return { status: "broken", why: "the repository has no package.json" };
     if (!tasks.scriptsComplete) return { status: "unchecked" };
     return { status: "broken", why: `no package.json defines a "${script}" script` };
@@ -260,6 +268,7 @@ function judge(words: string[], tasks: Tasks, look: Look): Verdict {
     const defined = tool === "make" ? tasks.make : tasks.just;
     const open = tool === "make" ? tasks.makeOpen : tasks.justOpen;
     const target = targets[0];
+    if (target && !defined?.has(target) && maybeValue(rest, target)) return { status: "unchecked" };
     if (!defined) return target && /^[a-z][\w-]*$/.test(target) ? { status: "broken", why: `the repository has no ${tool === "make" ? "Makefile" : "justfile"}` } : { status: "unchecked" };
     if (!target || defined.has(target)) return { status: target ? "ok" : "unchecked" };
     return open || !/^[\w-]+$/.test(target) ? { status: "unchecked" } : { status: "broken", why: `no ${tool === "make" ? "Makefile" : "justfile"} defines "${target}"` };

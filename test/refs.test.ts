@@ -90,6 +90,8 @@ describe("commands", () => {
     ["make -f checks.mk test", "make -f checks.mk test", "unchecked"],
     ["make --file=checks.mk test", "make --file=checks.mk test", "unchecked"],
     ["just -f other.just ship", "just -f other.just ship", "unchecked"],
+    ["make -s deploy", "make -s deploy", "broken"],
+    ["npm run --silent typecheck", "npm run --silent typecheck", "broken"],
     ["make -j 4 build", "make -j 4 build", "ok"],
     ["npm run <name>", "npm run <name>", "unchecked"],
   ];
@@ -115,6 +117,7 @@ describe("commands", () => {
       "dotnet run app.cs", "dotnet build ../other/app.csproj", "dotnet --version", "mix format --help", "pytest --version", "ruff --version", "mypy --help", "ruff check ../other",
       "npm run --prefix ../other build", "npm --prefix ../other run build", "pnpm -C /srv/app run build", "npm test --prefix ../other", "yarn --cwd ../other run docs:build",
       "make -C ../other all", "make --version", "make --help", "make --directory=../other all", "just --list", "just --version", "just -d ../other -f ../other/justfile x", "just --working-directory ../x build",
+      "make --directory tools test", "make -I include all", "make -W file.c all", "just --set mode fast build", "npm run --loglevel silent build", "pnpm run --reporter append-only build", "npm run --script-shell bash build",
       "npm run", "npm --version", "npm run --help", "pnpm dlx create-x", "npx vitest", "bunx tsc", "yarn dlx x", "bun run index.ts", "bun test", "node -e 1", "python -m http.server", "uvx ruff check",
     ];
     const text = valid.map((c) => `- \`${c}\``).join("\n");
