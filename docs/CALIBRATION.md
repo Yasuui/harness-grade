@@ -30,6 +30,7 @@ Measuring misses also found a bug. The placeholder check for names such as `YOUR
 
 These are results of the rules in [RUBRIC.md](RUBRIC.md) applied to the 119, not opinions about the projects.
 
+- In 25 (21%), at least one of the three agents gets nothing, misses a file or loses the end of one. Some of these projects may only mean to support one agent. The list was picked by hand from well-known repositories, so it is not a random sample.
 - 6 have a root file that Antigravity cuts off: `vercel/next.js`, `apache/airflow`, `PostHog/posthog`, `Comfy-Org/ComfyUI_frontend`, `dotnet/aspire` and `BerriAI/litellm`. Codex also cuts the first and the fifth.
 - 5 have an `AGENTS.md` that Claude Code does not read, because a `CLAUDE.md` sits beside it without importing it: `browser-use/browser-use`, `nrwl/nx`, `ollama/ollama`, `excalidraw/excalidraw` and `getzep/graphiti`.
 - 30 load more than 200 lines into Claude Code on every run.

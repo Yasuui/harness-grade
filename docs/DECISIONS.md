@@ -20,7 +20,7 @@ Version 1 planned a written critique from a model. It was never built, and it is
 
 [Gloaguen et al.](https://arxiv.org/abs/2602.11988) measured four coding agents. Files written by developers raised success by about 4% on average and added up to 19% cost. Generated files lowered it. [Khatri](https://arxiv.org/abs/2607.27250) found no measurable change in correctness in a small study of two agents.
 
-So size costs points, overviews earn none, and the README says what the grade does not mean. The planned next step is ablation: remove one rule, run the same tasks, and measure the difference.
+So size costs points, overviews earn none, and the README says what the grade does not mean.
 
 ## 5. Run in the visitor's browser
 
@@ -29,3 +29,13 @@ The engine is plain TypeScript with no dependencies, so the site does not need a
 ## 6. Prefer silence to a wrong accusation
 
 A tool that calls a correct line broken gets switched off. References that might belong to another repository, a generated folder or an example are counted as unchecked. The measured result is in [CALIBRATION.md](CALIBRATION.md).
+
+## 7. Does this still make sense? (December 2026)
+
+Models and their tools improved while this was being built, so the idea had to be checked again.
+
+- **What got stronger.** Agents now follow these files closely, including when they are wrong. [Xu and Wu](https://arxiv.org/abs/2610.30571) gave Claude Code and Codex an outdated instruction in 40 small synthetic projects. 90% of choices followed the file and 4% followed the code.
+- **What got weaker.** Claude Code added [`/doctor prompt-audit`](https://code.claude.com/docs/en/memory), which finds dead references and contradictions using the model. Several other linters check stale paths too.
+- **What is left.** No agent tells you what a different agent sees. That matters when people on one repository use different agents, and it can run on every pull request because the answer never changes. So the report now opens with that, and the grade comes second.
+
+The idea of removing rules one at a time and measuring the effect was dropped. It is a research project, not part of this tool.

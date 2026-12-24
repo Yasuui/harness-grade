@@ -128,13 +128,12 @@ function antigravity(snapshot: Snapshot): AgentLoad {
   const loaded: LoadedFile[] = [];
   const skipped: AgentLoad["skipped"] = [];
   const onDemand: string[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, LoadedFile>();
 
   const add = (path: string, how: LoadedFile["how"]): void => {
     const real = followLink(snapshot, path);
     const text = snapshot.files.get(real);
     if (seen.has(real) || !text?.trim()) return;
-    seen.add(real);
     // Includes are expanded in place, so they count against the limit of the file that includes them.
     const byLine = new Map<number, { path: string; target: string }[]>();
     const sizes = new Map<string, number>();
@@ -150,18 +149,24 @@ function antigravity(snapshot: Snapshot): AgentLoad {
       byLine.set(line, [...(byLine.get(line) ?? []), { path, target }]);
     }
     loaded.push(file);
+    seen.set(real, file);
 
     let room = ANTIGRAVITY_CAP;
     const expand = (line: number): void => {
       for (const { path, target } of byLine.get(line) ?? []) {
         const allowed = room;
         room -= Math.min(room, sizes.get(target) ?? 0);
-        if (seen.has(target)) continue;
-        seen.add(target);
+        const before = seen.get(target);
+        // Two files can include the same one. The agent has the longer of the two copies.
+        if (before && before.keptBytes >= Math.min(allowed, before.bytes)) continue;
         const body = snapshot.files.get(target) ?? "";
         const extra = load(path, "import", body);
         cutAt(extra, body, allowed);
-        loaded.push(extra);
+        if (before) Object.assign(before, { keptBytes: extra.keptBytes, keptLines: extra.keptLines });
+        else {
+          seen.set(target, extra);
+          loaded.push(extra);
+        }
       }
     };
     if (total <= ANTIGRAVITY_CAP) {

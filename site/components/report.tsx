@@ -1,4 +1,4 @@
-import { AGENT_NAMES, CITATIONS, DIMENSIONS, plain, tokens, type AgentReport, type DimensionId, type Report } from "@engine";
+import { agreement, AGENT_NAMES, CITATIONS, DIMENSIONS, plain, tokens, type AgentReport, type DimensionId, type Report } from "@engine";
 
 const blob = (report: Report, file: string, line?: number) =>
   report.source.url && report.source.commit
@@ -148,6 +148,7 @@ export function Summary({ report, children }: { report: Report; children?: React
       </div>
       <div>
         <h2>{plain(source.label)} <span className="mute" style={{ fontWeight: 500 }}>{report.score}/100</span></h2>
+        <p>{plain(agreement(report).text)}</p>
         <p className="mute">{sentence(report)}</p>
         {children}
       </div>

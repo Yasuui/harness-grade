@@ -100,6 +100,10 @@ describe("Antigravity", () => {
     assert.equal(late.skipped[0]?.fromLine, undefined);
     assert.ok((late.loaded[1]?.keptBytes ?? 0) < 7200);
   });
+  it("keeps the longer copy when two files include the same one", async () => {
+    const load = await loads({ "AGENTS.md": `${"x".repeat(24_500)}\n@[shared](shared.md)\n`, "GEMINI.md": "@[shared](shared.md)\n", "shared.md": "Run it.\n" }, "antigravity");
+    assert.equal(load.loaded.find((f) => f.path === "shared.md")?.keptBytes, 8);
+  });
   it("stays fast on a file that is nothing but includes", async () => {
     const started = Date.now();
     await loads({ "AGENTS.md": "@[a](a.md)\n".repeat(40_000), "a.md": "y".repeat(400_000) }, "antigravity");

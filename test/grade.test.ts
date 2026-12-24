@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { AGENT_IDS, grade, WEIGHTS } from "../src/index.ts";
+import { AGENT_IDS, agreement, grade, WEIGHTS } from "../src/index.ts";
 import { truthShare } from "../src/grade.ts";
 import { agent, GOOD, gradeFiles, repo } from "./helpers.ts";
 
@@ -94,6 +94,13 @@ describe("grade", () => {
     assert.deepEqual(await credit("npm run --if-present test:all\nnpm run --if-present typecheck\npytest --version\neslint --help"), [0, 0]);
     assert.deepEqual(await credit("npm run --if-present test\nnpm run --if-present lint"), [1, 1]);
     assert.deepEqual(await credit("npm run test\nuv run ruff check"), [1, 1]);
+  });
+
+  it("says first whether every agent gets the same instructions", async () => {
+    assert.deepEqual(agreement(await gradeFiles(GOOD)), { same: true, text: "Every agent gets the full instructions." });
+    assert.equal(agreement(await gradeFiles({ "AGENTS.md": "a", "CLAUDE.md": "b" })).text, "Claude Code does not see AGENTS.md.");
+    assert.equal(agreement(await gradeFiles({ "CLAUDE.md": "b" })).text, "Codex and Antigravity get nothing.");
+    assert.equal(agreement(await gradeFiles({ "AGENTS.md": "a line\n".repeat(4_000) })).text, "Antigravity loses the end of AGENTS.md.");
   });
 
   it("notices text that is loaded twice", async () => {

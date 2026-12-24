@@ -8,13 +8,38 @@ export function plain(text: string): string {
   return text.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, " ");
 }
 
+/** The one question the report answers first: does every agent get the same, whole instructions? */
+export function agreement(report: Report): { same: boolean; text: string } {
+  const list = (items: string[]) => (items.length > 2 ? `${items.length} files` : items.join(" and "));
+  const gaps = new Map<string, { names: string[]; one: string; many: string }>();
+  const note = (name: string, one: string, many: string) => {
+    const gap = gaps.get(one) ?? { names: [], one, many };
+    gap.names.push(name);
+    gaps.set(one, gap);
+  };
+  for (const { agent, load } of report.agents) {
+    const name = AGENT_NAMES[agent];
+    const loaded = new Set(load.loaded.map((f) => f.path));
+    const cut = load.skipped.filter((s) => loaded.has(s.path)).map((s) => s.path);
+    const missed = load.skipped.filter((s) => !loaded.has(s.path)).map((s) => s.path);
+    if (!loaded.size) note(name, "gets nothing", "get nothing");
+    else {
+      if (cut.length) note(name, `loses the end of ${list(cut)}`, `lose the end of ${list(cut)}`);
+      if (missed.length) note(name, `does not see ${list(missed)}`, `do not see ${list(missed)}`);
+    }
+  }
+  if (!gaps.size) return { same: true, text: report.agents.length > 1 ? "Every agent gets the full instructions." : "It gets the full instructions." };
+  const said = [...gaps.values()].map(({ names, one, many }) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)} ${many}` : `${names[0]} ${one}`));
+  return { same: false, text: `${said.join(". ")}.` };
+}
+
 const at = (f: { file?: string; line?: number }) => (f.file ? `${f.file}${f.line ? `:${f.line}` : ""}` : "");
 
 export function toText(report: Report, options: { color?: boolean; all?: boolean } = {}): string {
   const paint = (code: string, s: string) => (options.color ? `\u001b[${code}m${s}\u001b[0m` : s);
   const out: string[] = [];
   const { source } = report;
-  out.push("", `  ${paint("1", plain(source.label))}${source.commit ? paint("2", ` at ${source.commit.slice(0, 7)}`) : ""}`, `  ${paint("1", `${report.letter}  ${report.score}/100`)}`, "");
+  out.push("", `  ${paint("1", plain(source.label))}${source.commit ? paint("2", ` at ${source.commit.slice(0, 7)}`) : ""}`, `  ${paint("1", `${report.letter}  ${report.score}/100`)}  ${plain(agreement(report).text)}`, "");
   for (const a of report.agents) {
     const cut = a.load.loaded.some((f) => f.keptBytes < f.bytes) ? ", cut short" : "";
     const what = a.load.loaded.length ? `${a.load.loaded.map((f) => plain(f.path)).slice(0, 4).join(", ")}${a.load.loaded.length > 4 ? ` +${a.load.loaded.length - 4}` : ""} (${a.load.lines} lines, ~${tokens(a.load.bytes)} tokens${cut})` : "nothing";
@@ -57,6 +82,8 @@ export function toMarkdown(report: Report): string {
     `## harness-grade: ${report.letter} (${report.score}/100)`,
     "",
     `${code(source.label)}${source.commit ? ` at ${code(source.commit.slice(0, 7))}` : ""}, rubric v${report.tool.rubric}`,
+    "",
+    cell(agreement(report).text),
     "",
     `| Agent | Grade | ${Object.values(DIMENSIONS).map((d) => d.label).join(" | ")} | Loads |`,
     `| --- | --- | ${Object.keys(DIMENSIONS).map(() => "---").join(" | ")} | --- |`,

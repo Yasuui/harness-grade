@@ -14,22 +14,22 @@ export default function Page() {
       <main>
         <div className="wrap hero">
           <h1>What do your agents actually read?</h1>
-          <p className="lead">Paste a public repo. See which instructions Claude Code, Codex and Antigravity load, where they get cut off, and which lines are no longer true.</p>
+          <p className="lead">Paste a public repo. See whether Claude Code, Codex and Antigravity get the same instructions, and which lines are no longer true.</p>
           <Grader example={example as Report} />
         </div>
         <div className="wrap about" id="how">
           <section>
-            <h2>It checks facts, not style</h2>
+            <h2>Why it matters</h2>
             <div>
-              <p>Each agent follows its own rules about which files it loads and how much of them it keeps. harness-grade applies those published rules to the repo&rsquo;s file list, then looks up every path and command the instructions name.</p>
-              <p>No model is involved, so the same commit always gets the same grade. The audit runs in this browser tab: it asks GitHub for the files, and nothing goes to a server of ours.</p>
+              <p>Agents do what these files say, even when the file is wrong. In an <a href="https://arxiv.org/abs/2610.30571">October 2026 study</a> of Claude Code and Codex on 40 small test projects, 90% of choices followed an outdated instruction instead of the code in front of them.</p>
+              <p>And they do not all read the same thing. In 25 of 119 well-known public repos, at least one of the three agents gets nothing, misses a file or loses the end of one.</p>
             </div>
           </section>
           <section>
-            <h2>What a good grade does not mean</h2>
+            <h2>Who it is for</h2>
             <div>
-              <p>It does not mean the agent will do better work. A <a href="https://arxiv.org/abs/2602.11988">2026 study from ETH Z&uuml;rich</a> found that context files bring small gains at best, and make every run cost more. That is why long files lose points here, and why nothing is awarded for simply having more to say.</p>
-              <p>What the grade does tell you: the instructions arrive, they are true, they are short, and something other than the agent checks the result.</p>
+              <p>Teams and open-source projects where people use different coding agents on one repo. If everyone uses Claude Code, its own <code>/doctor prompt-audit</code> goes deeper.</p>
+              <p>No model is involved, so the same commit always gets the same answer. The check runs in this browser tab: it asks GitHub for the files, and nothing goes to a server of ours. A good grade means the instructions arrive and are true. It does not promise better code.</p>
             </div>
           </section>
           <section>

@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isInstruction } from "../src/collect.ts";
-import { collect, grade, type RepoSource, type Snapshot } from "../src/index.ts";
+import { agreement, collect, grade, type RepoSource, type Snapshot } from "../src/index.ts";
 import { Tree } from "../src/paths.ts";
 import { checkFile, ground } from "../src/refs.ts";
 
@@ -81,12 +81,18 @@ const recall = { proved: 0, caught: 0, tried: 0 };
 const rows: string[] = [];
 const refs: { key: string; excerpt: string }[] = [];
 let scored = 0;
+let loads = 0;
+const differ: string[] = [];
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
 for (const entry of saved.repos) {
   if (only && entry.repo !== only && entry.set !== only) continue;
   const snapshot = await collect(open(entry));
   const report = grade(snapshot);
   scored += report.findings.filter((f) => f.check.startsWith("true.") && f.line).length;
+  if (report.agents.some((a) => a.load.loaded.length)) {
+    loads++;
+    if (!agreement(report).same) differ.push(entry.repo);
+  }
   const known = ground(snapshot);
   const suspects = new Set([...snapshot.files].filter(([p]) => isInstruction(p)).flatMap(([p, text]) => {
     const found = checkFile(p, text, known);
@@ -113,5 +119,6 @@ for (const { key, excerpt } of refs) {
   if (process.argv.includes("--list") || label === "unlabelled") console.log(`${label}\t${key}\n\t\t${excerpt}`);
 }
 console.log(`\nBroken references: ${refs.length}, ${scored} of them in files that count toward a score. ${Object.entries(tally).map(([k, n]) => `${k}: ${n}`).join(", ")}`);
+console.log(`Agents get different instructions: ${differ.length} of ${loads}. ${differ.join(" ")}`);
 if (recall.tried) console.log(`Deleted paths noticed: ${recall.caught} of ${recall.tried}, ${recall.proved} of them as broken`);
 if (pin) writeFileSync(file, `${JSON.stringify(saved, null, 2)}\n`);

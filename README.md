@@ -1,14 +1,12 @@
 # harness-grade
 
-**What do your coding agents actually read, and is it still true?**
-
-Claude Code, Codex and Antigravity each load a different set of instruction files, and each drops things without telling you. harness-grade works out what every one of them sees in a repository, then checks each path and command in those files against the code.
+**Do Claude Code, Codex and Antigravity get the same instructions from your repo, and are those instructions still true?**
 
 ```text
 $ npx github:Yasuui/harness-grade vercel/next.js
 
   vercel/next.js at f4e2a01
-  B+  87/100
+  B+  87/100  Codex and Antigravity lose the end of AGENTS.md.
 
   Claude Code  A-  91  loads AGENTS.md (561 lines, ~8.5k tokens)
   Codex        B   85  loads AGENTS.md (561 lines, ~8.2k tokens, cut short)
@@ -18,22 +16,38 @@ $ npx github:Yasuui/harness-grade vercel/next.js
   x 561 lines load on every run
       AGENTS.md
       Aim for under 200. Move detail to linked docs, path-scoped rules or skills.
-  x Antigravity cuts a rule file at 24,000 bytes. AGENTS.md is 33,882.  [Antigravity]
-      AGENTS.md:430  provider, such as a password manager or hardware-backed key.
   ...
 ```
 
-No model is involved, so the same commit always gets the same grade.
+## Why I built it
+
+I use Claude Code, Codex and Antigravity on the same repos. Each one picks different instruction files, and each drops things without telling you:
+
+- Claude Code ignores `AGENTS.md` when there is a `CLAUDE.md` that does not import it.
+- Codex stops reading at 32 KiB.
+- Antigravity cuts each file at 24,000 bytes.
+
+That matters because agents do what these files say, even when the file is wrong. In [a 2026 study](https://arxiv.org/abs/2610.30571) of Claude Code and Codex on 40 small test projects, 90% of choices followed an outdated instruction instead of the code.
+
+## What I found
+
+I ran it on 119 well-known public repos that have agent instructions. **In 25 of them, at least one of the three agents gets nothing, misses a file or loses the end of one.** The list includes React, Next.js, Deno and Excalidraw. [Method and limits](docs/CALIBRATION.md).
+
+## Who it is for
+
+- **Teams** where people use different coding agents on one repo.
+- **Open-source maintainers**, who cannot choose which agent a contributor uses.
+
+If everyone uses Claude Code, run its own `/doctor prompt-audit` instead. It goes deeper, because a model reads the files.
 
 ## Use it
 
 ```bash
 npx github:Yasuui/harness-grade            # this folder, private repos included
 npx github:Yasuui/harness-grade owner/repo # any public repo
-npx github:Yasuui/harness-grade . --min 80 # exit code 1 below 80
 ```
 
-On every pull request, with the findings shown on the lines they are about:
+To catch problems on every pull request:
 
 ```yaml
 - uses: actions/checkout@v7
@@ -43,48 +57,23 @@ On every pull request, with the findings shown on the lines they are about:
   with: { min: 80 }
 ```
 
-There is also a [web page](site) that runs the same engine in your browser. It needs Node 22.18 or newer, and the engine has no runtime dependencies.
-
-## What it checks
-
-| | Points | Question |
-| --- | --- | --- |
-| **Loads** | 20 | Does the agent get the instructions, whole? |
-| **True** | 30 | Do the paths and commands it names exist? |
-| **Lean** | 15 | How much context does it cost on every run? |
-| **Verifiable** | 25 | Is there a working test command, and does CI run it? |
-| **Guarded** | 10 | Are limits written down, and enforced by more than text? |
-
-Every finding has a file, a line, a fix and a link to the vendor's page behind the rule. The full table is in [the rubric](docs/RUBRIC.md).
+It needs Node 22.18 or newer and has no runtime dependencies. No model is involved, so the same commit always gets the same answer.
 
 ## How it works
 
-```mermaid
-flowchart LR
-  A[Folder on disk] --> C[collect]
-  B[GitHub, pinned to a commit] --> C
-  C -->|snapshot| D[load: what each agent sees]
-  C -->|snapshot| E[refs: paths and commands]
-  D --> F[grade]
-  E --> F
-  F --> G[terminal, JSON, Markdown, PR annotations, web page]
-```
+1. **Collect** the instruction files, scripts and file list, from a folder or from GitHub.
+2. **Load**: apply each vendor's published rules to work out what that agent receives.
+3. **Check** every path and command in that text against the repo.
+4. **Report** the gaps first, then a grade out of 100. [How points work](docs/RUBRIC.md).
 
-Only `collect` does any I/O. Everything after it is a pure function of the snapshot, which is why one engine serves the CLI, the Action and the browser, and why the tests need no network.
+Only the first step reads anything. The rest is plain functions, so one engine runs in the terminal, in GitHub Actions and in [the web page](site).
 
-## How much to trust it
+## How far to trust it
 
-- **A high grade does not mean the agent will do better work.** [Research from ETH Zürich](https://arxiv.org/abs/2602.11988) found small gains at best from these files, and a higher cost. This tool checks that your instructions arrive, are true and are short. It does not measure their effect.
-- **It rarely accuses anyone wrongly, and the evidence is thin.** On 142 public repositories and about 10,000 references, it reported 8 as broken. All 7 on the repositories it was tuned on were right. The only one on 50 fresh repositories was wrong. [How that was measured](docs/CALIBRATION.md).
-- **It misses about half.** When a path might belong to another repo or be an example, it stays quiet.
-- **It knows the documented defaults.** Your global files and custom limits can change what loads.
+- **It is careful.** Across 142 repos and about 10,000 references it reported 8 as broken. 7 were right. The wrong one was the only report on the 50 repos I had not tuned it on, so the evidence is thin.
+- **It misses about half.** When a path might be an example or belong to another repo, it stays quiet.
+- **A good grade does not promise better code.** It means the instructions arrive, are true and are short.
 
-The reasons behind these choices, including why version 1 was thrown away, are in [the decision log](docs/DECISIONS.md).
+[Why it is built this way](docs/DECISIONS.md), including why version 1 was thrown away.
 
-## Next
-
-Ablation: remove one rule, run the same tasks in the real agent, and measure whether anything changes. That would show whether an instruction earns its place.
-
-## Licence
-
-MIT. Built by [Yonis Diriye](https://diriye.ca). Wrong finding? [Open an issue](https://github.com/Yasuui/harness-grade/issues) with the repo and line, or see [CONTRIBUTING](CONTRIBUTING.md).
+MIT. Built by [Yonis Diriye](https://diriye.ca). Wrong finding? [Open an issue](https://github.com/Yasuui/harness-grade/issues).
