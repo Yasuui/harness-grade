@@ -230,6 +230,7 @@ function judge(words: string[], tasks: Tasks, look: Look): Verdict {
     if (!script) return { status: "unchecked" };
     if (tasks.scripts.has(script)) return { status: "ok" };
     if (tasks.idle.has(script)) return { status: "broken", why: `the "${script}" script does nothing` };
+    if (rest.includes("--if-present")) return { status: "unchecked" }; // The author allows for it to be missing.
     // "pnpm vitest" runs a binary and "pnpm install" is built in, so only a named script can be wrong.
     if (!explicit && !(script === "test" && tool !== "bun")) return { status: "unchecked" };
     // `yarn run` and `bun run` also run installed binaries, so only a name like build:docs must be a script.

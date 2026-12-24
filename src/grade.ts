@@ -292,7 +292,10 @@ export function grade(snapshot: Snapshot, options: GradeOptions = {}): Report {
   const grounding = ground(snapshot);
   const refs = new Map<string, FileRefs>();
   const cachedLines = new Map<string, string[]>();
-  for (const [path, text] of snapshot.files) if (/\.mdc?$|\.txt$/.test(path)) refs.set(path, checkFile(path, text, grounding));
+  // An import can have any name, so what an agent loads is checked too, unless it is data or a build file.
+  const loads = new Set(ids.flatMap((id) => simulateLoad(snapshot, id).loaded.map((f) => followLink(snapshot, f.path))));
+  const isProse = (path: string) => /\.(mdc?|txt)$/.test(path) || (loads.has(path) && !/\.(json|ya?ml|toml|lock)$|([Mm]ake|[Jj]ust)file$/.test(path));
+  for (const [path, text] of snapshot.files) if (isProse(path)) refs.set(path, checkFile(path, text, grounding));
   const ctx: Context = {
     snapshot,
     refs,

@@ -78,6 +78,13 @@ describe("grade", () => {
     assert.ok(codexOnly.elsewhere.some((f) => f.title.startsWith("docs/gone.md")), "a break nobody loads is still shown");
   });
 
+  it("checks an imported file whatever its name, but not data files", async () => {
+    const report = await gradeFiles({ ...GOOD, "CLAUDE.md": "@instructions\n@package.json\n", "AGENTS.md": "", instructions: "Run `npm test` and `npm run lint`. See [gone](docs/gone.md).\n" }, ["claude"]);
+    const earned = (check: string) => agent(report, "claude").checks.find((c) => c.id === check)?.earned;
+    assert.deepEqual([earned("verified.test"), earned("verified.static")], [1, 1]);
+    assert.deepEqual(report.findings.filter((f) => f.check.startsWith("true.")).map((f) => f.file), ["instructions"]);
+  });
+
   it("notices text that is loaded twice", async () => {
     const report = await gradeFiles({ ...GOOD, "CLAUDE.md": `${GOOD["AGENTS.md"]}\nOne extra line.`, ".claude/rules/copy.md": GOOD["AGENTS.md"] ?? "" });
     assert.ok(report.findings.some((f) => f.check === "lean.repeats"));
