@@ -84,11 +84,18 @@ describe("commands", () => {
     ["cargo install just", "cargo install just", "unchecked"],
     ["go version", "go version", "unchecked"],
     ["go test ./...", "go test ./...", "broken"],
+    ["make -f checks.mk test", "make -f checks.mk test", "unchecked"],
+    ["make --file=checks.mk test", "make --file=checks.mk test", "unchecked"],
+    ["just -f other.just ship", "just -f other.just ship", "unchecked"],
     ["make -j 4 build", "make -j 4 build", "ok"],
     ["npm run <name>", "npm run <name>", "unchecked"],
   ];
   for (const [text, key, status] of cases) it(`${text} is ${status}`, async () => assert.equal((await check(`\`${text}\``))[key], status));
 
+  it("skips commands in a comment, and keeps a comment mark inside code", async () => {
+    assert.deepEqual(await check("<!-- `npm run nope` --> `npm test`\n<!-- `npm run nope`\n`npm run nope` --> `make build`"), { "npm test": "ok", "make build": "ok" });
+    assert.deepEqual(await check("Write `<!--` first, then run `npm run nope`."), { "npm run nope": "broken" });
+  });
   it("reads shell blocks and skips other languages", async () => {
     assert.deepEqual(await check("```bash\n$ npm test && npm run nope # why\n```\n```yaml\nnpm run other\n```"), { "npm test": "ok", "npm run nope": "broken" });
   });

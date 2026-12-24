@@ -241,7 +241,9 @@ function judge(words: string[], tasks: Tasks, look: Look): Verdict {
   }
 
   if (tool === "make" || tool === "just") {
-    const targets = rest.filter((w, i) => !/^-|=|^\d+$/.test(w) && !/^-[Cf]$/.test(rest[i - 1] ?? ""));
+    // -f names a build file that was not read, so its targets are unknown.
+    if (rest.some((w) => /^(-f|--(file|makefile|justfile)(=|$))/.test(w))) return { status: "unchecked" };
+    const targets = rest.filter((w, i) => !/^-|=|^\d+$/.test(w) && !/^-C$/.test(rest[i - 1] ?? ""));
     const defined = tool === "make" ? tasks.make : tasks.just;
     const open = tool === "make" ? tasks.makeOpen : tasks.justOpen;
     const target = targets[0];

@@ -53,12 +53,19 @@ export function frontmatter(text: string): Map<string, string> | null {
   return null;
 }
 
-/** Pulls inline code out of a line. Returns the spans and the line with them blanked. */
-function takeSpans(line: string): { spans: string[]; rest: string } {
+/** Pulls inline code out of a line and drops comments. Whichever of the two starts first wins. */
+function takeSpans(line: string): { spans: string[]; rest: string; open: boolean } {
   const spans: string[] = [];
   let rest = "";
   let i = 0;
   while (i < line.length) {
+    if (line.startsWith("<!--", i)) {
+      const end = line.indexOf("-->", i + 4);
+      if (end === -1) return { spans, rest, open: true };
+      rest += " ";
+      i = end + 3;
+      continue;
+    }
     if (line[i] !== "`") {
       rest += line[i];
       i++;
@@ -82,7 +89,7 @@ function takeSpans(line: string): { spans: string[]; rest: string } {
     rest += " ".repeat(close + ticks.length - i);
     i = close + ticks.length;
   }
-  return { spans, rest };
+  return { spans, rest, open: false };
 }
 
 export function scan(text: string): Scan {
@@ -121,14 +128,9 @@ export function scan(text: string): Scan {
       fence = { mark: open[1], lang: (open[2] ?? "").toLowerCase() };
       continue;
     }
-    const { spans, rest } = takeSpans(raw);
+    const { spans, rest: plain, open: unclosed } = takeSpans(raw);
     for (const span of spans) if (span) tokens.push({ kind: "span", text: span, line });
-    let plain = rest.replace(/<!--.*?-->/g, " ");
-    const unclosed = plain.indexOf("<!--");
-    if (unclosed !== -1) {
-      plain = plain.slice(0, unclosed);
-      comment = true;
-    }
+    comment = unclosed;
     for (const m of plain.matchAll(LINK)) if (m[1]) tokens.push({ kind: "link", text: m[1], line });
     for (const m of plain.matchAll(IMPORT)) {
       const target = (m[1] ?? "").replace(/[.:!?]+$/, "");

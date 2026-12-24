@@ -119,11 +119,15 @@ export function importsOf(path: string, text: string): string[] {
 
 /** Repository files that Antigravity pulls in with @[label](path). A bare @path is only a reference there. */
 export function includesOf(path: string, text: string): string[] {
-  const out: string[] = [];
-  for (const { text: line } of scan(text).prose) {
-    for (const m of line.matchAll(/@\[[^\]\n]{0,300}\]\(([^)\s]{1,500})\)/g)) {
+  return includesByLine(path, text).map((include) => include.target);
+}
+
+export function includesByLine(path: string, text: string): { line: number; target: string }[] {
+  const out: { line: number; target: string }[] = [];
+  for (const { line, text: prose } of scan(text).prose) {
+    for (const m of prose.matchAll(/@\[[^\]\n]{0,300}\]\(([^)\s]{1,500})\)/g)) {
       const target = /^[~/]/.test(m[1] ?? "") ? null : resolvePath(dirOf(path), m[1] ?? "");
-      if (target) out.push(target);
+      if (target) out.push({ line, target });
     }
   }
   return out;

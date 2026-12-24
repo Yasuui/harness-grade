@@ -87,6 +87,24 @@ describe("Antigravity", () => {
   it("never counts more than the limit as kept", async () => {
     assert.equal((await loads({ "AGENTS.md": `@[more](more.md)\n${"x".repeat(20_000)}`, "more.md": "y".repeat(20_000) }, "antigravity")).bytes, 24_000);
   });
+  it("cuts in the order the includes expand", async () => {
+    const pad = `${"x".repeat(99)}\n`;
+    const early = await loads({ "AGENTS.md": `@[rules](rules.md)\n${pad.repeat(190)}last line\n`, "rules.md": pad.repeat(72) }, "antigravity");
+    const [parent, rules] = early.loaded;
+    assert.equal(rules?.keptBytes, 7200, "an early include is kept whole");
+    assert.equal(parent?.keptLines, 168, "and pushes the end of its parent out");
+    assert.equal(early.skipped[0]?.fromLine, 169);
+    assert.equal(early.bytes, 24_000);
+    const late = await loads({ "AGENTS.md": `${pad.repeat(190)}@[rules](rules.md)\n`, "rules.md": pad.repeat(72) }, "antigravity");
+    assert.equal(late.loaded[0]?.keptLines, 191);
+    assert.equal(late.skipped[0]?.fromLine, undefined);
+    assert.ok((late.loaded[1]?.keptBytes ?? 0) < 7200);
+  });
+  it("stays fast on a file that is nothing but includes", async () => {
+    const started = Date.now();
+    await loads({ "AGENTS.md": "@[a](a.md)\n".repeat(40_000), "a.md": "y".repeat(400_000) }, "antigravity");
+    assert.ok(Date.now() - started < 3_000);
+  });
   it("does not treat a bare @path as an include", async () => {
     assert.deepEqual(names(await loads({ "GEMINI.md": "@docs/a.md", "docs/a.md": "a" }, "antigravity")), ["GEMINI.md"]);
   });

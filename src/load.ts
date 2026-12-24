@@ -1,4 +1,4 @@
-import { followLink, importsOf, includesOf, textOf } from "./collect.ts";
+import { followLink, importsOf, includesByLine, textOf } from "./collect.ts";
 import { byteLength, countLines, frontmatter } from "./markdown.ts";
 import { baseOf, dirOf } from "./paths.ts";
 import type { AgentId, AgentLoad, LoadedFile, Snapshot } from "./types.ts";
@@ -136,31 +136,57 @@ function antigravity(snapshot: Snapshot): AgentLoad {
     if (seen.has(real) || !text?.trim()) return;
     seen.add(real);
     // Includes are expanded in place, so they count against the limit of the file that includes them.
-    const included = includesOf(real, text).filter((p) => snapshot.files.has(followLink(snapshot, p)));
+    const byLine = new Map<number, { path: string; target: string }[]>();
+    const sizes = new Map<string, number>();
     const file = load(path, how, text);
-    const total = included.reduce((sum, p) => sum + byteLength(textOf(snapshot, p) ?? ""), file.bytes);
-    if (total > ANTIGRAVITY_CAP) {
-      cutAt(file, text, ANTIGRAVITY_CAP);
-      skipped.push({
-        path,
-        ...(file.bytes > ANTIGRAVITY_CAP ? { fromLine: lineAtByte(text, ANTIGRAVITY_CAP) } : {}),
-        reason: `Antigravity cuts a rule file at 24,000 bytes. ${path} is ${total.toLocaleString("en-CA")}${included.length ? " with its includes" : ""}.`,
-        fix: "Split it: keep the shared part short and move the rest to rule files with a glob or model_decision trigger.",
-        source: "antigravity-rules",
-      });
+    let total = file.bytes;
+    for (const { line, target: path } of includesByLine(real, text)) {
+      const target = followLink(snapshot, path);
+      const body = snapshot.files.get(target);
+      if (body === undefined) continue;
+      const size = sizes.get(target) ?? byteLength(body);
+      sizes.set(target, size);
+      total += size;
+      byLine.set(line, [...(byLine.get(line) ?? []), { path, target }]);
     }
     loaded.push(file);
-    let room = Math.max(0, ANTIGRAVITY_CAP - file.keptBytes);
-    for (const p of included) {
-      const target = followLink(snapshot, p);
-      if (seen.has(target)) continue;
-      seen.add(target);
-      const body = snapshot.files.get(target) ?? "";
-      const extra = load(p, "import", body);
-      cutAt(extra, body, room);
-      room -= extra.keptBytes;
-      loaded.push(extra);
+
+    let room = ANTIGRAVITY_CAP;
+    const expand = (line: number): void => {
+      for (const { path, target } of byLine.get(line) ?? []) {
+        const allowed = room;
+        room -= Math.min(room, sizes.get(target) ?? 0);
+        if (seen.has(target)) continue;
+        seen.add(target);
+        const body = snapshot.files.get(target) ?? "";
+        const extra = load(path, "import", body);
+        cutAt(extra, body, allowed);
+        loaded.push(extra);
+      }
+    };
+    if (total <= ANTIGRAVITY_CAP) {
+      for (const line of byLine.keys()) expand(line);
+      return;
     }
+    const lines = text.split("\n");
+    file.keptBytes = 0;
+    let whole = 0;
+    for (const [i, line] of lines.entries()) {
+      const size = byteLength(line) + (i < lines.length - 1 ? 1 : 0);
+      const kept = Math.min(size, room);
+      file.keptBytes += kept;
+      room -= kept;
+      if (kept === size && whole === i) whole++;
+      expand(i + 1);
+    }
+    file.keptLines = Math.min(file.lines, whole);
+    skipped.push({
+      path,
+      ...(file.keptLines < file.lines ? { fromLine: file.keptLines + 1 } : {}),
+      reason: `Antigravity cuts a rule file at 24,000 bytes. ${path} is ${total.toLocaleString("en-CA")}${byLine.size ? " with its includes" : ""}.`,
+      fix: "Split it: keep the shared part short and move the rest to rule files with a glob or model_decision trigger.",
+      source: "antigravity-rules",
+    });
   };
 
   for (const path of ["AGENTS.md", "GEMINI.md", ".agents/AGENTS.md", ".agents/GEMINI.md"]) add(path, "entry");
