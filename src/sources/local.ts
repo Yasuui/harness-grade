@@ -63,6 +63,8 @@ export async function localSource(folder: string): Promise<RepoSource> {
     linkPaths,
     async read(path) {
       const full = join(root, path);
+      // An imported link can have any name, so it may not have been noticed while listing.
+      if (!linkPaths.has(path) && (await lstat(full).catch(() => null))?.isSymbolicLink()) linkPaths.add(path);
       if (linkPaths.has(path)) return (await readlink(full)).split(sep).join("/");
       const real = await realpath(full).catch(() => null);
       if (!real || (real !== root && !real.startsWith(root + sep))) return null;

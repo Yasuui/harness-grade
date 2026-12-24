@@ -423,9 +423,11 @@ export function checkFile(path: string, text: string, { tree, ignored, tasks, pa
         if (commands.has(said)) continue;
         let { status, why } = judge(words, tasks, look);
         if ((status === "broken" || status === "suspect") && (partial || loose || HEDGED.test(near(lines[token.line - 1] ?? "", said)) || namesOtherRepo(around(lines, fenced, token.line, said), said, tree))) [status, why] = ["unchecked", undefined];
+        // Help, a version, or an optional script that is missing proves nothing about the work.
+        const runs = !isSetup(words) && !(status === "unchecked" && words.some((w) => /^--(if-present|help|version)$/.test(w)));
         commands.set(said, {
           kind: "command", status, text: said, file: path, line: token.line, ...(why ? { why } : {}),
-          tests: !isSetup(words) && TEST_WORD.test(said), checks: !isSetup(words) && CHECK_WORD.test(said),
+          tests: runs && TEST_WORD.test(said), checks: runs && CHECK_WORD.test(said),
         });
       }
       if (found.length || token.kind === "fence") continue;

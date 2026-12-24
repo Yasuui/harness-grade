@@ -121,6 +121,14 @@ describe("local folder and CLI", () => {
     symlinkSync("instructions", join(imported, "linked.md"));
     writeFileSync(join(imported, "CLAUDE.md"), "@instructions\n@linked.md\n");
     assert.equal(cli(imported).code, 0);
+    // A link without an extension keeps the folder of its target, so imports inside it resolve there.
+    const alias = join(dir, "alias");
+    mkdirSync(join(alias, "instructions"), { recursive: true });
+    writeFileSync(join(alias, "CLAUDE.md"), "@shared\n");
+    symlinkSync("instructions/shared", join(alias, "shared"));
+    writeFileSync(join(alias, "instructions", "shared"), "@extra.md\n");
+    writeFileSync(join(alias, "instructions", "extra.md"), "x\n");
+    assert.ok((await collect(await localSource(alias))).files.has("instructions/extra.md"));
     const repo = join(dir, "deleted");
     mkdirSync(join(repo, "src"), { recursive: true });
     execFileSync("git", ["init", "-q", repo]);

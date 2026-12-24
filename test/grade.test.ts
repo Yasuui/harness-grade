@@ -91,6 +91,8 @@ describe("grade", () => {
       return ["verified.test", "verified.static"].map((id) => agent(report, "codex").checks.find((c) => c.id === id)?.earned);
     };
     assert.deepEqual(await credit("npm install vitest\nnpm install -D eslint\nnpx playwright install\nuv add pytest ruff\npre-commit install"), [0, 0]);
+    assert.deepEqual(await credit("npm run --if-present test:all\nnpm run --if-present typecheck\npytest --version\neslint --help"), [0, 0]);
+    assert.deepEqual(await credit("npm run --if-present test\nnpm run --if-present lint"), [1, 1]);
     assert.deepEqual(await credit("npm run test\nuv run ruff check"), [1, 1]);
   });
 
