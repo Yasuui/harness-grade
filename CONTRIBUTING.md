@@ -1,19 +1,17 @@
-# Contributing to HarnessGrade
+# Contributing
 
-## What to change
-
-- **Rubric / weights** — `src/lib/harness/rubric.ts` and `docs/RUBRIC.md`. Keep them in sync. Cite a published source (OpenAI harness engineering, Codex AGENTS.md, Cursor Rules) when you add a check.
-- **Heuristics** — `src/lib/harness/score.ts`. Every new rule should show up as a finding string the UI can list. Add or extend a fixture in `src/lib/harness/fixtures.ts` so the test suite pins the behavior.
-- **Tests** — `src/lib/harness/score.test.ts`. Strong Codex maps must outscore encyclopedia dumps. Thin READMEs must fail.
-
-## How to test
+The most useful thing you can send is a wrong finding. Open an issue with the repository, the commit and the line.
 
 ```bash
-node --experimental-strip-types --test src/lib/harness/score.test.ts
+npm install
+npm run verify            # types, tests, build, and a grade of this repository
+npm run calibrate         # grades the pinned public repositories; needs git and network access
+npm --prefix site install
+npm --prefix site run dev # the site, at http://localhost:3000
 ```
 
-Do not let the critique model set numeric scores. Layer 1 is deterministic.
+- **A wrong finding**: add the case to `test/refs.test.ts`, fix `src/refs.ts`, run `npm run calibrate`, and update `docs/CALIBRATION.md`.
+- **A change in what an agent loads**: link the vendor's page in the pull request, then change `src/load.ts`, `src/citations.ts` and the table in `docs/RUBRIC.md`.
+- **A new check**: it needs a published source, a test that passes, a test that fails, and an answer to "how would someone game this?"
 
-## Grok bot agents
-
-Not in scope yet. When they ship as in-repo instruction files, extend `ArtifactKind` and a dimension — do not special-case a hosted bot that has no files.
+`AGENTS.md` has the rules that apply to every change, whether a person or an agent writes it.

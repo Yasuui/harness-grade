@@ -1,11 +1,32 @@
 {
   "name": "harness-grade",
-  "version": "0.1.0",
-  "private": false,
-  "type": "module",
+  "version": "0.2.0",
+  "description": "Shows whether Claude Code, Codex and Antigravity get the same instructions from a repo, and whether those instructions are still true.",
+  "keywords": ["agents-md", "claude-md", "claude-code", "codex", "antigravity", "linter", "coding-agents"],
+  "homepage": "https://github.com/Yasuui/harness-grade#readme",
+  "bugs": "https://github.com/Yasuui/harness-grade/issues",
+  "repository": { "type": "git", "url": "git+https://github.com/Yasuui/harness-grade.git" },
   "license": "MIT",
-  "description": "Objective auditor for Codex and Cursor agent harnesses.",
+  "author": "Yonis Diriye (https://diriye.ca)",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "bin": { "harness-grade": "dist/cli.js" },
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "docs/RUBRIC.md"],
+  "sideEffects": false,
   "scripts": {
-    "test": "node --experimental-strip-types --test src/lib/harness/score.test.ts"
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\"",
+    "verify": "npm run typecheck && npm test && npm run build && node dist/cli.js . --min 95",
+    "calibrate": "node scripts/calibrate.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^7.1.2"
   }
 }
