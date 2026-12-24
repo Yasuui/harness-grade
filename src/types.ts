@@ -20,6 +20,8 @@ export type Snapshot = {
   links: ReadonlyMap<string, string>;
   /** Set when the listing or the reads are known to be incomplete, with the reason. */
   incomplete?: string;
+  /** True when `paths` is not every file, so a path that is absent proves nothing. */
+  partial?: boolean;
 };
 
 export type LoadedFile = {

@@ -64,6 +64,15 @@ describe("githubSource", () => {
     const { get } = fakeGitHub([], {}, { tree: () => Response.json({ tree: [{ path: "AGENTS.md", type: "blob" }], truncated: true }) });
     assert.match(grade(await collect(await githubSource({ owner: "a", repo: "b" }, { fetch: get }))).limits.join(), /cut the file list short/);
   });
+  it("accuses nothing of being missing when the listing is short", async () => {
+    const text = "Read [the guide](docs/guide.md) and `src/deep/thing.ts`. Run `npm run lint`, `make deploy` and `go test ./...`.";
+    const tree = (truncated: boolean) => () => Response.json({ tree: [{ path: "AGENTS.md", type: "blob" }, { path: "src/a.ts", type: "blob" }], truncated });
+    const run = async (truncated: boolean) => grade(await collect(await githubSource({ owner: "a", repo: "b" }, { fetch: fakeGitHub([], { "AGENTS.md": text }, { tree: tree(truncated) }).get })));
+    const whole = (await run(false)).counts;
+    assert.deepEqual([whole.paths.broken, whole.paths.suspect, whole.commands.broken], [1, 1, 3]);
+    const short = (await run(true)).counts;
+    assert.deepEqual([short.paths.broken, short.paths.suspect, short.commands.broken], [0, 0, 0]);
+  });
 });
 
 describe("local folder and CLI", () => {

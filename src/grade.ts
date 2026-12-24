@@ -1,7 +1,7 @@
 import { followLink, isInstruction, textOf } from "./collect.ts";
 import { simulateLoad } from "./load.ts";
 import { scan } from "./markdown.ts";
-import { checkFile, ground, type FileRefs, type Ref } from "./refs.ts";
+import { checkFile, ground, isSetup, type FileRefs, type Ref } from "./refs.ts";
 import {
   AGENT_IDS, type AgentId, type AgentLoad, type AgentReport, type CheckId, type CheckResult,
   type DimensionId, type Finding, type Report, type Snapshot,
@@ -103,6 +103,9 @@ function steps(path: string, text: string): string[] {
   return out.filter((step) => !/^\s*-?\s*echo\b[^&|;]*$/.test(step));
 }
 
+/** Installing a browser or a test tool in CI is not a test run. */
+const runsTests = (step: string) => step.split(/&&|\|\||[;|]/).some((part) => TEST_IN_CI.test(part) && !isSetup(part.trim().replace(/^-\s+/, "").split(/\s+/)));
+
 function ciCheck(snapshot: Snapshot): CheckResult {
   const flows = [...snapshot.files].filter(([p]) => /^\.github\/workflows\/|^\.gitlab-ci\.yml$|^\.circleci\//.test(p));
   if (!flows.length) {
@@ -113,7 +116,7 @@ function ciCheck(snapshot: Snapshot): CheckResult {
       findings: [{ check: "verified.ci", level: "fail", title: "Nothing checks the agent's work after it says it is done", fix: "Add a CI workflow that runs the same test command the instructions name.", source: "openai-harness" }],
     };
   }
-  const hit = flows.find(([path, text]) => steps(path, text).some((step) => TEST_IN_CI.test(step)));
+  const hit = flows.find(([path, text]) => steps(path, text).some(runsTests));
   if (hit) return { id: "verified.ci", earned: 1, note: `${hit[0]} runs tests.`, findings: [] };
   return {
     id: "verified.ci", earned: 0.4, note: "CI exists, but no test step was found in it.",

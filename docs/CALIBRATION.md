@@ -33,7 +33,7 @@ These are results of the rules in [RUBRIC.md](RUBRIC.md) applied to the 119, not
 - 6 have a root file that Antigravity cuts off: `vercel/next.js`, `apache/airflow`, `PostHog/posthog`, `Comfy-Org/ComfyUI_frontend`, `dotnet/aspire` and `BerriAI/litellm`. Codex also cuts the first and the fifth.
 - 5 have an `AGENTS.md` that Claude Code does not read, because a `CLAUDE.md` sits beside it without importing it: `browser-use/browser-use`, `nrwl/nx`, `ollama/ollama`, `excalidraw/excalidraw` and `getzep/graphiti`.
 - 30 load more than 200 lines into Claude Code on every run.
-- The median score is 95, and the middle half is between 84 and 99. Well-known repositories mostly keep their instructions true. The points they lose are mostly for size and cut-offs.
+- The median score is 95, and the middle half is between 84 and 100. Well-known repositories mostly keep their instructions true. The points they lose are mostly for size and cut-offs.
 
 ## Run it again
 

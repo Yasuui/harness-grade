@@ -198,6 +198,16 @@ export function readTasks(snapshot: Snapshot): Tasks {
 
 const TEST_WORD = /(^|[\s:/_-])(tests?|testonly|pytest|vitest|jest|nextest|rspec|playwright|unittest|ctest|verify|e2e)(?=$|[\s:/_.-])/i;
 const CHECK_WORD = /(^|[\s:/_-])(lint\w*|typecheck|type-check|types|tsc|eslint|biome|ruff|mypy|pyright|clippy|fmt|format|prettier|vet|golangci-lint|shellcheck|check|verify|prek|pre-commit)(?=$|[\s:/_.-])/i;
+const PACKAGE_TOOL = /^(npm|pnpm|yarn|bun|npx|bunx|pip3?|uvx?|poetry|cargo|go|composer|bundle|mix|dotnet|pre-commit|prek)$/;
+const SETUP_WORD = /^(install|i|ci|add|get|remove|rm|uninstall|update|upgrade|up|sync)$/;
+
+/** `npm install vitest` names a test tool, but it does not run a test. */
+export function isSetup(words: string[]): boolean {
+  const pip = /^python3?$/.test(words[0] ?? "") && words.includes("pip");
+  if (!pip && !PACKAGE_TOOL.test(words[0] ?? "")) return false;
+  const plain = words.slice(1).filter((w) => !w.startsWith("-"));
+  return !/^(run|run-script|test|t)$/.test(plain[0] ?? "") && plain.slice(0, 3).some((w) => SETUP_WORD.test(w));
+}
 const VALUE_FLAGS = new Set(["-C", "--dir", "--prefix", "--filter", "-F", "-w", "--workspace", "--cwd"]);
 const NEEDS: Record<string, [RegExp, string]> = {
   cargo: [/(^|\/)Cargo\.toml$/, "Cargo.toml"],
@@ -332,13 +342,13 @@ function namesOtherRepo(context: string, said: string, tree: Tree): boolean {
   return false;
 }
 
-export type Grounding = { tree: Tree; ignored: Set<string>; tasks: Tasks };
+export type Grounding = { tree: Tree; ignored: Set<string>; tasks: Tasks; partial: boolean };
 
 export function ground(snapshot: Snapshot): Grounding {
-  return { tree: new Tree(snapshot.paths), ignored: gitignoreNames(snapshot), tasks: readTasks(snapshot) };
+  return { tree: new Tree(snapshot.paths), ignored: gitignoreNames(snapshot), tasks: readTasks(snapshot), partial: snapshot.partial === true };
 }
 
-export function checkFile(path: string, text: string, { tree, ignored, tasks }: Grounding): FileRefs {
+export function checkFile(path: string, text: string, { tree, ignored, tasks, partial }: Grounding): FileRefs {
   const { tokens, lines } = scan(text);
   const fenced = fences(lines);
   const look: Look = { tree, ignored, dir: dirOf(path) };
@@ -350,7 +360,7 @@ export function checkFile(path: string, text: string, { tree, ignored, tasks }: 
     let now: string | null = null;
     if (status === "broken" || status === "suspect") {
       const close = `${(lines[token.line - 2] ?? "").slice(-MAX_CONTEXT)} ${near(lines[token.line - 1] ?? "", token.text)}`;
-      if (isPlaceholder(candidate) || (token.kind !== "link" && (HEDGED.test(close) || namesOtherRepo(around(lines, fenced, token.line, token.text), token.text, tree)))) status = "unchecked";
+      if (partial || isPlaceholder(candidate) || (token.kind !== "link" && (HEDGED.test(close) || namesOtherRepo(around(lines, fenced, token.line, token.text), token.text, tree)))) status = "unchecked";
       else {
         now = movedTo(candidate, look.dir, tree);
         if (now) status = "broken";
@@ -371,10 +381,10 @@ export function checkFile(path: string, text: string, { tree, ignored, tasks }: 
         const said = words.join(" ");
         if (commands.has(said)) continue;
         let { status, why } = judge(words, tasks, look);
-        if ((status === "broken" || status === "suspect") && (loose || HEDGED.test(near(lines[token.line - 1] ?? "", said)) || namesOtherRepo(around(lines, fenced, token.line, said), said, tree))) [status, why] = ["unchecked", undefined];
+        if ((status === "broken" || status === "suspect") && (partial || loose || HEDGED.test(near(lines[token.line - 1] ?? "", said)) || namesOtherRepo(around(lines, fenced, token.line, said), said, tree))) [status, why] = ["unchecked", undefined];
         commands.set(said, {
           kind: "command", status, text: said, file: path, line: token.line, ...(why ? { why } : {}),
-          tests: TEST_WORD.test(said), checks: CHECK_WORD.test(said),
+          tests: !isSetup(words) && TEST_WORD.test(said), checks: !isSetup(words) && CHECK_WORD.test(said),
         });
       }
       if (found.length || token.kind === "fence") continue;

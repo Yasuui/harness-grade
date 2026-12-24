@@ -42,7 +42,8 @@ export async function localSource(folder: string): Promise<RepoSource> {
     throw new SourceError("input", `There is no folder at ${folder}.`);
   });
   if (!(await lstat(root)).isDirectory()) throw new SourceError("input", `${folder} is not a folder.`);
-  const listed = (await gitFiles(root)) ?? (await walk(root));
+  const tracked = await gitFiles(root);
+  const listed = tracked ?? (await walk(root));
   const linkPaths = new Set<string>();
   const paths: string[] = [];
   // Stat only the files that could matter, so large repositories stay fast.
@@ -57,6 +58,7 @@ export async function localSource(folder: string): Promise<RepoSource> {
   paths.sort();
   return {
     label: basename(root),
+    ...(!tracked && listed.length >= MAX_WALK ? { incomplete: `Only the first ${MAX_WALK} files were listed. Whatever is not on the list is left unchecked.` } : {}),
     paths,
     linkPaths,
     async read(path) {

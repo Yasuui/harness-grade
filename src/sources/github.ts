@@ -95,7 +95,7 @@ export async function githubSource(ref: RepoRef, options: { fetch?: typeof fetch
     commit,
     paths,
     linkPaths,
-    ...(listing.truncated ? { incomplete: "GitHub cut the file list short because the repository is very large. Some paths may look missing when they are not." } : {}),
+    ...(listing.truncated ? { incomplete: "GitHub cut the file list short because the repository is very large. Whatever is not on the list is left unchecked." } : {}),
     async read(path) {
       let res: Response;
       try {

@@ -85,6 +85,15 @@ describe("grade", () => {
     assert.deepEqual(report.findings.filter((f) => f.check.startsWith("true.")).map((f) => f.file), ["instructions"]);
   });
 
+  it("does not take installing a test tool for running the tests", async () => {
+    const credit = async (text: string) => {
+      const report = await gradeFiles({ ...GOOD, "CLAUDE.md": "", "AGENTS.md": `See \`src/parser/index.ts\`.\n\n\`\`\`sh\n${text}\n\`\`\`\n` }, ["codex"]);
+      return ["verified.test", "verified.static"].map((id) => agent(report, "codex").checks.find((c) => c.id === id)?.earned);
+    };
+    assert.deepEqual(await credit("npm install vitest\nnpm install -D eslint\nnpx playwright install\nuv add pytest ruff\npre-commit install"), [0, 0]);
+    assert.deepEqual(await credit("npm run test\nuv run ruff check"), [1, 1]);
+  });
+
   it("notices text that is loaded twice", async () => {
     const report = await gradeFiles({ ...GOOD, "CLAUDE.md": `${GOOD["AGENTS.md"]}\nOne extra line.`, ".claude/rules/copy.md": GOOD["AGENTS.md"] ?? "" });
     assert.ok(report.findings.some((f) => f.check === "lean.repeats"));
@@ -95,6 +104,8 @@ describe("grade", () => {
     assert.equal(await share("steps:\n  - run: pnpm test:unit\n"), 1);
     assert.equal(await share("steps:\n  - run: |\n      npm ci\n      npm test\n"), 1);
     assert.equal(await share("jobs:\n  test:\n    name: run tests\n    steps:\n      - run: echo test\n"), 0.4);
+    assert.equal(await share("steps:\n  - run: npx playwright install --with-deps\n  - run: pip install pytest\n"), 0.4);
+    assert.equal(await share("steps:\n  - run: pip install pytest && pytest\n"), 1);
     assert.equal(await share("name: test\nsteps:\n  - run: echo hi\n"), 0.4);
   });
 

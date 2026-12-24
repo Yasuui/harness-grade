@@ -7,6 +7,7 @@ export type RepoSource = {
   label: string;
   url?: string;
   commit?: string;
+  /** Why `paths` is not the whole repository, when it is not. */
   incomplete?: string;
   paths: readonly string[];
   /** Paths that are symbolic links. Reading one returns the link target as text. */
@@ -102,6 +103,7 @@ export async function collect(source: RepoSource): Promise<Snapshot> {
     paths: source.paths,
     files,
     links,
+    ...(source.incomplete ? { partial: true } : {}),
     ...(limits.length ? { incomplete: limits.join(" ") } : {}),
   };
 }
