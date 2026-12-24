@@ -118,7 +118,7 @@ function lookUp(candidate: string, look: Look, strict: boolean): RefStatus {
   return anchored ? "suspect" : "unchecked";
 }
 
-const COMMON_NAME = /^(index|main|mod|lib|page|layout|route|readme|types?|utils?|helpers?|constants?|config|settings|common|shared|core|api|app|src|test|tests|docs|server|client|cloud|package)(\.|$)/i;
+const COMMON_NAME = /^(index|main|mod|lib|page|layout|route|readme|types?|utils?|helpers?|constants?|config|settings|common|shared|core|api|app|src|tests?|specs?|fixtures?|components?|features?|services?|modules?|models?|views?|hooks|styles?|assets|scripts|docs|server|client|cloud|package)(\.|$)/i;
 
 /** Where a missing file or folder lives now, when its name is distinctive enough to be sure. */
 function movedTo(candidate: string, dir: string, tree: Tree): string | null {
@@ -225,6 +225,9 @@ function judge(words: string[], tasks: Tasks, look: Look): Verdict {
   const [tool = "", ...rest] = words;
   if (rest.some((w) => /[<>{}*$…]|^\.\.\.$/.test(w)) && !/^(cargo|go|pytest)$/.test(tool)) return { status: "unchecked" };
 
+  // Asking a tool about itself needs no project, and a path that leaves this folder is about another one.
+  if (rest.some((w) => /^(--help|--version|--list|-h|-V)$/.test(w) || /^(--?[\w-]+=)?(\.\.\/|\.\.$|\/|~)/.test(w))) return { status: "unchecked" };
+
   if (/^(npm|pnpm|yarn|bun)$/.test(tool)) {
     const plain: string[] = [];
     for (let i = 0; i < rest.length; i++) {
@@ -274,20 +277,49 @@ function judge(words: string[], tasks: Tasks, look: Look): Verdict {
   const need = NEEDS[tool];
   // `go install x@latest` and `cargo install y` set up a tool and need no project.
   if (/^(go|cargo|dotnet|mix)$/.test(tool) && !/^(test|build|run|check|clippy|fmt|vet|bench|nextest|generate|doc|compile|format)$/.test(rest.find((w) => !/^[-+]/.test(w)) ?? "")) return { status: "unchecked" };
-  if (need) return look.tree.find((p) => need[0].test(p)).length ? { status: "ok" } : { status: "broken", why: `the repository has no ${need[1]}` };
-  return { status: "unchecked" };
+  if (need && look.tree.find((p) => need[0].test(p)).length) return { status: "ok" };
+  // Go needs a module only for packages of this repository, written ./x. .NET can run a single .cs file.
+  if (tool === "go" && !rest.some((w) => w.startsWith("./"))) return { status: "unchecked" };
+  if (tool === "dotnet" && rest.some((w) => w.endsWith(".cs"))) return { status: "unchecked" };
+  if (rest.some((w) => w.startsWith("--manifest-path"))) return { status: "unchecked" };
+  return need ? { status: "broken", why: `the repository has no ${need[1]}` } : { status: "unchecked" };
 }
 
 const TOOLS =
   /^(npm|pnpm|yarn|bun|npx|bunx|make|just|bash|sh|zsh|python3?|node|tsx|ruby|deno|cargo|go|pytest|ruff|mypy|pyright|mix|dotnet|uv|uvx|poetry|hatch|tox|nox|gradle|\.\/gradlew|mvn|bazel|nx|turbo|rake|bundle|swift|xcodebuild|flutter|dart|composer|php|phpunit|tsc|eslint|biome|vitest|jest|breeze|prek|pre-commit|golangci-lint|shellcheck|cmake|ctest|zig|\.\.?\/\S+|[\w.-]+\/\S+\.(sh|py|m?js|ts|rb))$/;
 
-/** Splits a line of shell into simple commands. Good enough for documentation, not a shell parser. */
+/**
+ * Splits a line of shell into simple commands, with quotes removed the way a shell removes them.
+ * Good enough for documentation, not a shell parser.
+ */
 export function splitCommands(line: string): string[][] {
-  return line
-    .replace(/^\s*(\$|>|%|❯)\s+/, "")
-    .replace(/\s+#.*$/, "")
-    .split(/&&|\|\||[;|]/)
-    .map((part) => part.trim().split(/\s+/).filter((w, i, all) => !(/^[A-Z_][A-Z0-9_]*=\S*$/.test(w) && all.slice(0, i).every((x) => /^[A-Z_][A-Z0-9_]*=/.test(x)))))
+  const commands: string[][] = [[]];
+  let word: string | null = null;
+  let quote = "";
+  const end = () => {
+    if (word !== null) commands.at(-1)?.push(word);
+    word = null;
+  };
+  const text = line.replace(/^\s*(\$|>|%|❯)\s+/, "");
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i] ?? "";
+    if (quote) {
+      if (c === quote) quote = "";
+      else word += c;
+    } else if ((c === '"' || c === "'") && text.includes(c, i + 1)) {
+      quote = c;
+      word ??= "";
+    } else if (/\s/.test(c)) end();
+    else if (c === "#" && word === null) break;
+    else if (/[;|]/.test(c) || text.startsWith("&&", i)) {
+      end();
+      commands.push([]);
+      if (c === "&") i++;
+    } else word = (word ?? "") + c;
+  }
+  end();
+  return commands
+    .map((words) => words.slice(Math.max(0, words.findIndex((w) => !/^[A-Z_][A-Z0-9_]*=/.test(w)))))
     .filter((words) => words[0] && TOOLS.test(words[0]));
 }
 

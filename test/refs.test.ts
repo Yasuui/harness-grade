@@ -48,6 +48,9 @@ describe("paths", () => {
     const snapshot = await repo({ ...FILES, "AGENTS.md": "See `src/guide.md`." });
     assert.equal(checkFile("AGENTS.md", "See `src/guide.md`.", ground(snapshot)).paths[0]?.now, "docs/guide.md");
   });
+  it("does not guess where a folder with a common name went", async () => {
+    assert.equal((await check("Specs are in `src/ui/specs/`.", { "e2e/specs/a.ts": "" }))["src/ui/specs/"], "suspect");
+  });
   it("uses the table header to tell whose files a row lists", async () => {
     const table = "| Change | Update in `Acme/secrets` |\n| --- | --- |\n| routes | `src/api.ts` |\n";
     assert.equal((await check(table))["src/api.ts"], "unchecked");
@@ -95,6 +98,30 @@ describe("commands", () => {
   it("skips commands in a comment, and keeps a comment mark inside code", async () => {
     assert.deepEqual(await check("<!-- `npm run nope` --> `npm test`\n<!-- `npm run nope`\n`npm run nope` --> `make build`"), { "npm test": "ok", "make build": "ok" });
     assert.deepEqual(await check("Write `<!--` first, then run `npm run nope`."), { "npm run nope": "broken" });
+  });
+  it("confirms go test when there is a module", async () => {
+    assert.equal((await check("`go test`"))["go test"], "unchecked");
+    assert.equal((await check("`go test -run X`", { "go.mod": "module x" }))["go test -run X"], "ok");
+  });
+  it("reads quotes the way a shell does", async () => {
+    assert.deepEqual(await check('`npm run "test"` `npm run \'nope\'` `FOO="a b" npm run lint:fix -- "x && y"`'), { "npm run test": "ok", "npm run nope": "broken", "npm run lint:fix -- x && y": "ok" });
+    assert.deepEqual(await check('`bash -c "npm run nope && npm run other"`'), { "bash -c npm run nope && npm run other": "unchecked" });
+  });
+  it("never calls a valid command broken, with or without a project here", async () => {
+    // Each of these works without a manifest, or acts on another folder.
+    const valid = [
+      "go run golang.org/x/tools/cmd/stringer@latest", "go run main.go", "go build -o bin/x main.go", "go fmt main.go", "go vet main.go", "go env GOPATH", "go doc fmt", "go test --help",
+      "cargo test --manifest-path ../core/Cargo.toml", "cargo build --help", "cargo check --version", "cargo fmt --manifest-path=x/Cargo.toml",
+      "dotnet run app.cs", "dotnet build ../other/app.csproj", "dotnet --version", "mix format --help", "pytest --version", "ruff --version", "mypy --help", "ruff check ../other",
+      "npm run --prefix ../other build", "npm --prefix ../other run build", "pnpm -C /srv/app run build", "npm test --prefix ../other", "yarn --cwd ../other run docs:build",
+      "make -C ../other all", "make --version", "make --help", "make --directory=../other all", "just --list", "just --version", "just -d ../other -f ../other/justfile x", "just --working-directory ../x build",
+      "npm run", "npm --version", "npm run --help", "pnpm dlx create-x", "npx vitest", "bunx tsc", "yarn dlx x", "bun run index.ts", "bun test", "node -e 1", "python -m http.server", "uvx ruff check",
+    ];
+    const text = valid.map((c) => `- \`${c}\``).join("\n");
+    for (const files of [{ "AGENTS.md": text }, { ...FILES, "AGENTS.md": text }] as Record<string, string>[]) {
+      const { commands } = checkFile("AGENTS.md", text, ground(await repo(files)));
+      assert.deepEqual(commands.filter((c) => c.status === "broken" || c.status === "suspect").map((c) => `${c.text}: ${c.why}`), []);
+    }
   });
   it("reads shell blocks and skips other languages", async () => {
     assert.deepEqual(await check("```bash\n$ npm test && npm run nope # why\n```\n```yaml\nnpm run other\n```"), { "npm test": "ok", "npm run nope": "broken" });

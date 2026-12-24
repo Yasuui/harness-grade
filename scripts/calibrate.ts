@@ -90,7 +90,7 @@ for (const entry of saved.repos) {
   const known = ground(snapshot);
   const suspects = new Set([...snapshot.files].filter(([p]) => isInstruction(p)).flatMap(([p, text]) => {
     const found = checkFile(p, text, known);
-    return [...found.paths, ...found.commands].filter((r) => r.status === "suspect").map((r) => `${r.file}:${r.line}`);
+    return [...found.paths, ...found.commands].filter((r) => r.status === "suspect").map((r) => `${r.file}:${r.line} ${r.text}`);
   }));
   if (process.argv.includes("--recall")) {
     const { proved, caught, tried } = deletions(snapshot);
@@ -100,7 +100,7 @@ for (const entry of saved.repos) {
   }
   const { paths, commands } = report.counts;
   rows.push([entry.repo, entry.commit.slice(0, 7), `${report.letter} ${report.score}`, ...report.agents.map((a) => a.score), paths.ok + paths.broken, paths.broken, commands.ok + commands.broken, commands.broken, paths.unchecked + commands.unchecked].join("\t"));
-  for (const f of [...report.findings, ...report.elsewhere.filter((e) => process.argv.includes("--suspects") || !suspects.has(`${e.file}:${e.line}`))]) {
+  for (const f of [...report.findings, ...report.elsewhere.filter((e) => process.argv.includes("--suspects") || !suspects.has(`${e.file}:${e.line} ${e.title.split(": ")[0]}`))]) {
     if (f.check.startsWith("true.") && f.line) refs.push({ key: `${entry.repo} ${f.file}:${f.line} ${f.title.split(": ")[0]}`, excerpt: f.excerpt ?? "" });
   }
 }

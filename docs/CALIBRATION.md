@@ -5,8 +5,8 @@ Measured on 2026-12-24 with the 142 public repositories in [`calibration.json`](
 | | Tuned on these | Never used for tuning |
 | --- | --- | --- |
 | Repositories | 92 | 50 |
-| References checked | 7,930 | 2,134 |
-| Left unchecked as ambiguous | 1,670 | 427 |
+| References checked | 7,920 | 2,126 |
+| Left unchecked as ambiguous | 1,682 | 435 |
 | Reported as broken | 7 | 1 |
 | Correct, judged by hand | **7** | **0** |
 
@@ -16,7 +16,7 @@ All 7 correct ones come from repositories the rules were tuned on. On the 50 fre
 
 ## What it misses
 
-To measure misses, the script takes a path the engine confirmed, deletes it from the listing and grades again. Of 3,510 deletions, 1,787 (**51%**) were noticed, and 667 (**19%**) were reported as broken. The others that it noticed appear as worth a look, which costs nothing. The rest are mostly two-word names such as `docs/engine`, or paths near wording such as "create", "generated" or "in the other repo", where the engine chooses not to guess.
+To measure misses, the script takes a path the engine confirmed, deletes it from the listing and grades again. Of 3,510 deletions, 1,787 (**51%**) were noticed, and 665 (**19%**) were reported as broken. The others that it noticed appear as worth a look, which costs nothing. The rest are mostly two-word names such as `docs/engine`, or paths near wording such as "create", "generated" or "in the other repo", where the engine chooses not to guess.
 
 ## How the rule got here
 
