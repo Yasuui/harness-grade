@@ -1,0 +1,589 @@
+{
+  "tool": {
+    "name": "harness-grade",
+    "version": "0.2.0",
+    "rubric": 2
+  },
+  "source": {
+    "label": "vercel/next.js",
+    "url": "https://github.com/vercel/next.js",
+    "commit": "f4e2a0146342763467ae273d4413cf6896e30f71"
+  },
+  "score": 87,
+  "letter": "B+",
+  "agents": [
+    {
+      "agent": "claude",
+      "score": 91,
+      "letter": "A-",
+      "load": {
+        "agent": "claude",
+        "loaded": [
+          {
+            "path": "AGENTS.md",
+            "how": "entry",
+            "lines": 561,
+            "bytes": 33882,
+            "keptBytes": 33882
+          }
+        ],
+        "skipped": [],
+        "onDemand": [
+          ".github/AGENTS.md",
+          "apps/bundle-analyzer/AGENTS.md",
+          "crates/AGENTS.md",
+          "evals/AGENTS.md",
+          "evals/evals/agent-062-pokedex-dev-loop/AGENTS.md",
+          "evals/next-upgrade/apps/member-dashboard/next-13/AGENTS.md",
+          "evals/next-upgrade/apps/member-dashboard/next-13/CLAUDE.md",
+          "evals/next-upgrade/apps/member-dashboard/next-15/AGENTS.md",
+          "evals/next-upgrade/apps/member-dashboard/next-15/CLAUDE.md",
+          "packages/next/AGENTS.md",
+          "test/AGENTS.md",
+          "turbopack/AGENTS.md"
+        ],
+        "lines": 561,
+        "bytes": 33882
+      },
+      "dimensions": [
+        {
+          "id": "loads",
+          "earned": 20,
+          "weight": 20
+        },
+        {
+          "id": "true",
+          "earned": 30,
+          "weight": 30
+        },
+        {
+          "id": "lean",
+          "earned": 0.9750000000000001,
+          "weight": 10
+        },
+        {
+          "id": "verified",
+          "earned": 25,
+          "weight": 25
+        },
+        {
+          "id": "guarded",
+          "earned": 10,
+          "weight": 10
+        }
+      ],
+      "checks": [
+        {
+          "id": "loads.entry",
+          "earned": 1,
+          "note": "Reads AGENTS.md.",
+          "findings": []
+        },
+        {
+          "id": "loads.shared",
+          "earned": 1,
+          "note": "Nothing at the root is hidden from it.",
+          "findings": []
+        },
+        {
+          "id": "loads.whole",
+          "earned": 1,
+          "note": "Everything it reads arrives whole.",
+          "findings": []
+        },
+        {
+          "id": "true.paths",
+          "earned": 1,
+          "note": "46 of 46 paths exist.",
+          "findings": []
+        },
+        {
+          "id": "true.commands",
+          "earned": 1,
+          "note": "32 of 32 commands exist.",
+          "findings": []
+        },
+        {
+          "id": "lean.size",
+          "earned": 0.0975,
+          "note": "561 lines and about 8.5k tokens before any work starts.",
+          "findings": [
+            {
+              "check": "lean.size",
+              "level": "fail",
+              "title": "561 lines load on every run",
+              "file": "AGENTS.md",
+              "fix": "Aim for under 200. Move detail to linked docs, path-scoped rules or skills.",
+              "source": "claude-memory"
+            }
+          ]
+        },
+        {
+          "id": "lean.repeats",
+          "earned": null,
+          "note": "Only one file loads.",
+          "findings": []
+        },
+        {
+          "id": "verified.test",
+          "earned": 1,
+          "note": "Names pnpm test-dev-turbo test/path/to/test.ts.",
+          "findings": []
+        },
+        {
+          "id": "verified.static",
+          "earned": 1,
+          "note": "Names pnpm --filter=next types.",
+          "findings": []
+        },
+        {
+          "id": "verified.ci",
+          "earned": 1,
+          "note": ".github/workflows/build_and_test.yml runs tests.",
+          "findings": []
+        },
+        {
+          "id": "guarded.stated",
+          "earned": 1,
+          "note": "First limit is at AGENTS.md:76.",
+          "findings": []
+        },
+        {
+          "id": "guarded.enforced",
+          "earned": 1,
+          "note": "Found Husky hooks, CODEOWNERS.",
+          "findings": []
+        }
+      ]
+    },
+    {
+      "agent": "codex",
+      "score": 85,
+      "letter": "B",
+      "load": {
+        "agent": "codex",
+        "loaded": [
+          {
+            "path": "AGENTS.md",
+            "how": "entry",
+            "lines": 561,
+            "bytes": 33882,
+            "keptBytes": 32768
+          }
+        ],
+        "skipped": [
+          {
+            "path": "AGENTS.md",
+            "fromLine": 555,
+            "reason": "Codex stops at 32 KiB by default. AGENTS.md is 33,882 bytes, so the last 1,114 are cut.",
+            "fix": "Move detail into files that AGENTS.md links to, or into AGENTS.md files in subdirectories.",
+            "source": "codex-agents-md"
+          }
+        ],
+        "onDemand": [
+          ".agents/skills/authoring-skills/SKILL.md",
+          ".agents/skills/backport-pr/SKILL.md",
+          ".agents/skills/create-pr/SKILL.md",
+          ".agents/skills/dce-edge/SKILL.md",
+          ".agents/skills/deploy-release-test/SKILL.md",
+          ".agents/skills/docs-diagrams/SKILL.md",
+          ".agents/skills/flags/SKILL.md",
+          ".agents/skills/gate-tests/SKILL.md",
+          ".agents/skills/gh-stack/SKILL.md",
+          ".agents/skills/insight-error-page/SKILL.md",
+          ".agents/skills/next-rspack/SKILL.md",
+          ".agents/skills/pr-status-triage/SKILL.md",
+          ".agents/skills/react-sync/SKILL.md",
+          ".agents/skills/react-vendoring/SKILL.md",
+          ".agents/skills/rebase-pr/SKILL.md",
+          ".agents/skills/router-act/SKILL.md",
+          ".agents/skills/run-tests/SKILL.md",
+          ".agents/skills/runtime-debug/SKILL.md",
+          ".agents/skills/rust-turbopack/SKILL.md",
+          ".agents/skills/sandbox-bench/SKILL.md",
+          ".agents/skills/storm-concurrency/SKILL.md",
+          ".agents/skills/update-docs/SKILL.md",
+          ".agents/skills/v8-jit/SKILL.md",
+          ".agents/skills/write-api-reference/SKILL.md",
+          ".agents/skills/write-guide/SKILL.md",
+          ".github/AGENTS.md",
+          "apps/bundle-analyzer/AGENTS.md",
+          "crates/AGENTS.md",
+          "evals/AGENTS.md",
+          "evals/evals/agent-062-pokedex-dev-loop/AGENTS.md",
+          "evals/next-upgrade/apps/member-dashboard/next-13/AGENTS.md",
+          "evals/next-upgrade/apps/member-dashboard/next-15/AGENTS.md",
+          "packages/next/AGENTS.md",
+          "test/AGENTS.md",
+          "turbopack/AGENTS.md"
+        ],
+        "lines": 561,
+        "bytes": 32768
+      },
+      "dimensions": [
+        {
+          "id": "loads",
+          "earned": 15,
+          "weight": 20
+        },
+        {
+          "id": "true",
+          "earned": 30,
+          "weight": 30
+        },
+        {
+          "id": "lean",
+          "earned": 0.9750000000000001,
+          "weight": 10
+        },
+        {
+          "id": "verified",
+          "earned": 25,
+          "weight": 25
+        },
+        {
+          "id": "guarded",
+          "earned": 10,
+          "weight": 10
+        }
+      ],
+      "checks": [
+        {
+          "id": "loads.entry",
+          "earned": 1,
+          "note": "Reads AGENTS.md.",
+          "findings": []
+        },
+        {
+          "id": "loads.shared",
+          "earned": 1,
+          "note": "Nothing at the root is hidden from it.",
+          "findings": []
+        },
+        {
+          "id": "loads.whole",
+          "earned": 0,
+          "note": "Codex stops at 32 KiB by default. AGENTS.md is 33,882 bytes, so the last 1,114 are cut.",
+          "findings": [
+            {
+              "check": "loads.whole",
+              "level": "fail",
+              "title": "Codex stops at 32 KiB by default. AGENTS.md is 33,882 bytes, so the last 1,114 are cut.",
+              "file": "AGENTS.md",
+              "line": 555,
+              "excerpt": "Turborepo configuration, task behavior, and CLI commands can vary between installed versions and may differ from your training data. Resolv…",
+              "fix": "Move detail into files that AGENTS.md links to, or into AGENTS.md files in subdirectories.",
+              "source": "codex-agents-md"
+            }
+          ]
+        },
+        {
+          "id": "true.paths",
+          "earned": 1,
+          "note": "46 of 46 paths exist.",
+          "findings": []
+        },
+        {
+          "id": "true.commands",
+          "earned": 1,
+          "note": "32 of 32 commands exist.",
+          "findings": []
+        },
+        {
+          "id": "lean.size",
+          "earned": 0.0975,
+          "note": "561 lines and about 8.2k tokens before any work starts.",
+          "findings": [
+            {
+              "check": "lean.size",
+              "level": "fail",
+              "title": "561 lines load on every run",
+              "file": "AGENTS.md",
+              "fix": "Aim for under 200. Move detail to linked docs, path-scoped rules or skills.",
+              "source": "claude-memory"
+            }
+          ]
+        },
+        {
+          "id": "lean.repeats",
+          "earned": null,
+          "note": "Only one file loads.",
+          "findings": []
+        },
+        {
+          "id": "verified.test",
+          "earned": 1,
+          "note": "Names pnpm test-dev-turbo test/path/to/test.ts.",
+          "findings": []
+        },
+        {
+          "id": "verified.static",
+          "earned": 1,
+          "note": "Names pnpm --filter=next types.",
+          "findings": []
+        },
+        {
+          "id": "verified.ci",
+          "earned": 1,
+          "note": ".github/workflows/build_and_test.yml runs tests.",
+          "findings": []
+        },
+        {
+          "id": "guarded.stated",
+          "earned": 1,
+          "note": "First limit is at AGENTS.md:76.",
+          "findings": []
+        },
+        {
+          "id": "guarded.enforced",
+          "earned": 1,
+          "note": "Found Husky hooks, CODEOWNERS.",
+          "findings": []
+        }
+      ]
+    },
+    {
+      "agent": "antigravity",
+      "score": 85,
+      "letter": "B",
+      "load": {
+        "agent": "antigravity",
+        "loaded": [
+          {
+            "path": "AGENTS.md",
+            "how": "entry",
+            "lines": 561,
+            "bytes": 33882,
+            "keptBytes": 24000
+          }
+        ],
+        "skipped": [
+          {
+            "path": "AGENTS.md",
+            "fromLine": 430,
+            "reason": "Antigravity cuts a rule file at 24,000 bytes. AGENTS.md is 33,882.",
+            "fix": "Split it: keep the shared part short and move the rest to rule files with a glob or model_decision trigger.",
+            "source": "antigravity-rules"
+          }
+        ],
+        "onDemand": [
+          ".agents/skills/authoring-skills/SKILL.md",
+          ".agents/skills/backport-pr/SKILL.md",
+          ".agents/skills/create-pr/SKILL.md",
+          ".agents/skills/dce-edge/SKILL.md",
+          ".agents/skills/deploy-release-test/SKILL.md",
+          ".agents/skills/docs-diagrams/SKILL.md",
+          ".agents/skills/flags/SKILL.md",
+          ".agents/skills/gate-tests/SKILL.md",
+          ".agents/skills/gh-stack/SKILL.md",
+          ".agents/skills/insight-error-page/SKILL.md",
+          ".agents/skills/next-rspack/SKILL.md",
+          ".agents/skills/pr-status-triage/SKILL.md",
+          ".agents/skills/react-sync/SKILL.md",
+          ".agents/skills/react-vendoring/SKILL.md",
+          ".agents/skills/rebase-pr/SKILL.md",
+          ".agents/skills/router-act/SKILL.md",
+          ".agents/skills/run-tests/SKILL.md",
+          ".agents/skills/runtime-debug/SKILL.md",
+          ".agents/skills/rust-turbopack/SKILL.md",
+          ".agents/skills/sandbox-bench/SKILL.md",
+          ".agents/skills/storm-concurrency/SKILL.md",
+          ".agents/skills/update-docs/SKILL.md",
+          ".agents/skills/v8-jit/SKILL.md",
+          ".agents/skills/write-api-reference/SKILL.md",
+          ".agents/skills/write-guide/SKILL.md",
+          ".github/AGENTS.md",
+          "apps/bundle-analyzer/AGENTS.md",
+          "crates/AGENTS.md",
+          "evals/AGENTS.md",
+          "evals/evals/agent-062-pokedex-dev-loop/AGENTS.md",
+          "evals/next-upgrade/apps/member-dashboard/next-13/AGENTS.md",
+          "evals/next-upgrade/apps/member-dashboard/next-15/AGENTS.md",
+          "packages/next/AGENTS.md",
+          "test/AGENTS.md",
+          "turbopack/AGENTS.md"
+        ],
+        "lines": 561,
+        "bytes": 24000
+      },
+      "dimensions": [
+        {
+          "id": "loads",
+          "earned": 15,
+          "weight": 20
+        },
+        {
+          "id": "true",
+          "earned": 30,
+          "weight": 30
+        },
+        {
+          "id": "lean",
+          "earned": 0.9750000000000001,
+          "weight": 10
+        },
+        {
+          "id": "verified",
+          "earned": 25,
+          "weight": 25
+        },
+        {
+          "id": "guarded",
+          "earned": 10,
+          "weight": 10
+        }
+      ],
+      "checks": [
+        {
+          "id": "loads.entry",
+          "earned": 1,
+          "note": "Reads AGENTS.md.",
+          "findings": []
+        },
+        {
+          "id": "loads.shared",
+          "earned": 1,
+          "note": "Nothing at the root is hidden from it.",
+          "findings": []
+        },
+        {
+          "id": "loads.whole",
+          "earned": 0,
+          "note": "Antigravity cuts a rule file at 24,000 bytes. AGENTS.md is 33,882.",
+          "findings": [
+            {
+              "check": "loads.whole",
+              "level": "fail",
+              "title": "Antigravity cuts a rule file at 24,000 bytes. AGENTS.md is 33,882.",
+              "file": "AGENTS.md",
+              "line": 430,
+              "excerpt": "provider, such as a password manager or hardware-backed key.",
+              "fix": "Split it: keep the shared part short and move the rest to rule files with a glob or model_decision trigger.",
+              "source": "antigravity-rules"
+            }
+          ]
+        },
+        {
+          "id": "true.paths",
+          "earned": 1,
+          "note": "46 of 46 paths exist.",
+          "findings": []
+        },
+        {
+          "id": "true.commands",
+          "earned": 1,
+          "note": "32 of 32 commands exist.",
+          "findings": []
+        },
+        {
+          "id": "lean.size",
+          "earned": 0.0975,
+          "note": "561 lines and about 6.0k tokens before any work starts.",
+          "findings": [
+            {
+              "check": "lean.size",
+              "level": "fail",
+              "title": "561 lines load on every run",
+              "file": "AGENTS.md",
+              "fix": "Aim for under 200. Move detail to linked docs, path-scoped rules or skills.",
+              "source": "claude-memory"
+            }
+          ]
+        },
+        {
+          "id": "lean.repeats",
+          "earned": null,
+          "note": "Only one file loads.",
+          "findings": []
+        },
+        {
+          "id": "verified.test",
+          "earned": 1,
+          "note": "Names pnpm test-dev-turbo test/path/to/test.ts.",
+          "findings": []
+        },
+        {
+          "id": "verified.static",
+          "earned": 1,
+          "note": "Names pnpm --filter=next types.",
+          "findings": []
+        },
+        {
+          "id": "verified.ci",
+          "earned": 1,
+          "note": ".github/workflows/build_and_test.yml runs tests.",
+          "findings": []
+        },
+        {
+          "id": "guarded.stated",
+          "earned": 1,
+          "note": "First limit is at AGENTS.md:76.",
+          "findings": []
+        },
+        {
+          "id": "guarded.enforced",
+          "earned": 1,
+          "note": "Found Husky hooks, CODEOWNERS.",
+          "findings": []
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "check": "lean.size",
+      "level": "fail",
+      "title": "561 lines load on every run",
+      "file": "AGENTS.md",
+      "fix": "Aim for under 200. Move detail to linked docs, path-scoped rules or skills.",
+      "source": "claude-memory",
+      "agents": [
+        "claude",
+        "codex",
+        "antigravity"
+      ]
+    },
+    {
+      "check": "loads.whole",
+      "level": "fail",
+      "title": "Antigravity cuts a rule file at 24,000 bytes. AGENTS.md is 33,882.",
+      "file": "AGENTS.md",
+      "line": 430,
+      "excerpt": "provider, such as a password manager or hardware-backed key.",
+      "fix": "Split it: keep the shared part short and move the rest to rule files with a glob or model_decision trigger.",
+      "source": "antigravity-rules",
+      "agents": [
+        "antigravity"
+      ]
+    },
+    {
+      "check": "loads.whole",
+      "level": "fail",
+      "title": "Codex stops at 32 KiB by default. AGENTS.md is 33,882 bytes, so the last 1,114 are cut.",
+      "file": "AGENTS.md",
+      "line": 555,
+      "excerpt": "Turborepo configuration, task behavior, and CLI commands can vary between installed versions and may differ from your training data. Resolv…",
+      "fix": "Move detail into files that AGENTS.md links to, or into AGENTS.md files in subdirectories.",
+      "source": "codex-agents-md",
+      "agents": [
+        "codex"
+      ]
+    }
+  ],
+  "elsewhere": [],
+  "counts": {
+    "paths": {
+      "ok": 62,
+      "broken": 0,
+      "unchecked": 13
+    },
+    "commands": {
+      "ok": 34,
+      "broken": 0,
+      "unchecked": 15
+    }
+  },
+  "limits": [
+    "Read 60 of 656 package.json, Makefile and justfile files. A script that is not in those is left unchecked."
+  ]
+}

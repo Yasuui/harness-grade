@@ -27,14 +27,14 @@ export type FileRefs = { paths: Ref[]; commands: Command[] };
 
 const GENERATED = new Set([
   "dist", "build", "out", "node_modules", ".next", ".nuxt", "coverage", "target", "tmp", "temp", ".venv", "venv",
-  "__pycache__", ".cache", "logs", "log", ".turbo", ".git", "artifacts", "output", "generated",
+  "__pycache__", ".cache", "logs", "log", ".turbo", ".git", "artifacts", "output", "generated", "screenshots", "reports", "test-results", "playwright-report",
 ]);
 const PLACEHOLDER = /(^|[/._-])(path\/to|foo|bar|baz|qux|your|my|example|examples?-|some|xxx+|name|filename|new)([/._-]|$)|YYYY|NNN|0000|[A-Z]{2,}_[A-Z]+|\.\.\./i;
 const HEDGED =
   /\b(create[sd]?|creating|add (a|an|new)|adding|generat\w+|writes? (to|a|an)|written to|output\w*|emit\w*|saved? (to|as|in)|e\.g\.|example|for instance|such as|new file|rename[sd]?|remov\w+|delet\w+|deprecated|legacy|former\w*|previous\w*|used to|no longer|(does|do|did) not exist|(doesn|don|didn)['’]t exist|must not exist|instead of|gitignored?|git-ignored|ignored|untracked|optional\w*|if (it is |it's )?(present|it exists|exists|available)|when present|would|private|locally|local-only)\b/i;
 /** Words that say the paths nearby belong to some other repository or package. */
 const ELSEWHERE =
-  /\b(charts?|infra|other|another|separate|different|sibling|upstream|external|private|that|its|their|installed|published|consumer) (repo|repository|package|project)s?\b|\b(?!(?:this|the|our|same|a|every|each|whole|entire|root|git|per|main|mono)\b)[\w-]+ repo(sitory)?\b|github\.com\/[\w-]+\/[\w.-]+/i;
+  /\b(charts?|infra|other|another|separate|different|sibling|upstream|external|private|that|its|their|installed|published|consumer) (repo|repository|package|project|checkout)s?\b|`[\w.-]+\/[\w.-]+` (checkout|clone)\b|\b(?!(?:this|the|our|same|a|every|each|whole|entire|root|git|per|main|mono)\b)[\w-]+ repo(sitory)?\b|github\.com\/[\w-]+\/[\w.-]+/i;
 /** "Prettier's `src/x.js`" and "in grafana-enterprise `pkg/x`" both name an owner right before the path. */
 const OWNER_BEFORE = /(\b[A-Z][\w.-]*['’]s|\b(in|from|of) (?!(?:the|this|our|a|an|each|file|files|folder|directory|dir|path|package|module|and|or|either|under|both|e\.g)\b)[\w@/]+-[\w@/-]+)\s*[("]?\s*$/;
 const EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".rs", ".go", ".md", ".mdx"];
@@ -97,9 +97,10 @@ function lookUp(candidate: string, look: Look, strict: boolean): RefStatus {
   const segments = clean.split("/");
   // Inline code: only a claim about this repository when its first folder is really here.
   const first = segments[0] ?? "";
-  // `actions/checkout` and `pkg/export` look like paths. Two bare names count only from the root.
-  const vague = segments.length === 2 && candidate === clean && !/\.[a-z]\w*$/i.test(clean);
-  if (vague && !tree.dirs.has(first)) return "unchecked";
+  // Two bare names, such as `enterprise/search` or `pkg/export`, are as often a module or a label as a folder.
+  if (segments.length === 2 && candidate === clean && !/\.[a-z]\w*$/i.test(clean)) return "unchecked";
+  // Each person has their own copy of these, and it is usually not committed.
+  if (/(^|\/)\.[\w-]+\/settings(\.local)?\.json$/.test(clean)) return "unchecked";
   const anchored = tries.some((p) => {
     const cut = p.length - clean.length + first.length;
     return tree.dirs.has(p.slice(0, cut));
@@ -238,6 +239,12 @@ export function splitCommands(line: string): string[][] {
     .filter((words) => words[0] && TOOLS.test(words[0]));
 }
 
+function isFenced(lines: string[], line: number): boolean {
+  let open = false;
+  for (let i = 0; i < line - 1; i++) if (/^\s*(`{3,}|~{3,})/.test(lines[i] ?? "")) open = !open;
+  return open;
+}
+
 /** The text that says what a reference is about: its paragraph or list item so far, and the header of its table. */
 function around(lines: string[], line: number): string {
   const own = lines[line - 1] ?? "";
@@ -246,9 +253,16 @@ function around(lines: string[], line: number): string {
     while (top > 0 && (lines[top - 1] ?? "").trimStart().startsWith("|")) top--;
     return `${lines[top] ?? ""} ${own}`;
   }
-  let top = line - 1;
-  while (top > 0 && line - top < 6 && !/^\s*([-*+]|\d+[.)])\s/.test(lines[top] ?? "") && (lines[top - 1] ?? "").trim() && !/^\s*#/.test(lines[top - 1] ?? "")) top--;
-  return lines.slice(top, line).join(" ");
+  // A command block takes its meaning from the paragraph that introduces it.
+  let end = line;
+  while (end > 1 && isFenced(lines, end)) end--;
+  if (end !== line) {
+    end--;
+    while (end > 1 && !(lines[end - 1] ?? "").trim()) end--;
+  }
+  let top = end - 1;
+  while (top > 0 && end - top < 6 && !/^\s*([-*+]|\d+[.)])\s/.test(lines[top] ?? "") && (lines[top - 1] ?? "").trim() && !/^\s*#/.test(lines[top - 1] ?? "")) top--;
+  return `${lines.slice(top, end).join(" ")} ${own}`;
 }
 
 /** True when the text names another repository, such as `acme/charts`, so its paths are not ours to check. */
@@ -294,7 +308,7 @@ export function checkFile(path: string, text: string, { tree, ignored, tasks }: 
         const said = words.join(" ");
         if (commands.has(said)) continue;
         let { status, why } = judge(words, tasks, look);
-        if (status === "broken" && HEDGED.test(lines[token.line - 1] ?? "")) [status, why] = ["unchecked", undefined];
+        if (status === "broken" && (HEDGED.test(lines[token.line - 1] ?? "") || namesOtherRepo(around(lines, token.line), said, tree))) [status, why] = ["unchecked", undefined];
         commands.set(said, {
           kind: "command", status, text: said, file: path, line: token.line, ...(why ? { why } : {}),
           tests: TEST_WORD.test(said), checks: CHECK_WORD.test(said),

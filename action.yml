@@ -1,0 +1,29 @@
+name: harness-grade
+description: Checks what coding agents load from AGENTS.md, CLAUDE.md and GEMINI.md, and whether it is still true.
+author: Yonis Diriye
+branding: { icon: check-circle, color: red }
+inputs:
+  path:
+    description: Folder to grade, relative to the workspace.
+    default: "."
+  min:
+    description: Fail the job when the score is lower than this, from 0 to 100.
+    default: "0"
+  agents:
+    description: Comma-separated agents (claude, codex, antigravity). Empty means all.
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        # Inputs go through the environment, so their text is never run as shell code.
+        ACTION_DIR: ${{ github.action_path }}
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_MIN: ${{ inputs.min }}
+        INPUT_AGENTS: ${{ inputs.agents }}
+      run: |
+        node -e 'const [a, b] = process.versions.node.split(".").map(Number); if (a < 22 || (a === 22 && b < 18)) { console.error("::error::harness-grade needs Node 22.18 or newer. Add actions/setup-node before this step."); process.exit(1) }'
+        args=("$INPUT_PATH" --format github --min "$INPUT_MIN")
+        if [ -n "$INPUT_AGENTS" ]; then args+=(--agent "$INPUT_AGENTS"); fi
+        node "$ACTION_DIR/src/cli.ts" "${args[@]}"

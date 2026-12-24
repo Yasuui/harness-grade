@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { checkFile, ground, splitCommands } from "../src/refs.ts";
+import { repo } from "./helpers.ts";
+
+const FILES = {
+  "package.json": JSON.stringify({ scripts: { test: "x", "lint:fix": "x" } }),
+  "packages/core/package.json": JSON.stringify({ scripts: { bench: "x" } }),
+  "packages/core/src/server/app.ts": "", "src/index.ts": "", "docs/guide.md": "", "app/[slug]/page.tsx": "", "scripts/release.sh": "",
+  Makefile: "build: deps\n\tgo build\nVERSION := 1\n.PHONY: build\n", justfile: "fmt *args='':\n  x\nalias f := fmt\n", ".gitignore": "/reports/\n*.log\n",
+};
+
+async function check(text: string, extra: Record<string, string> = {}, at = "AGENTS.md") {
+  const snapshot = await repo({ ...FILES, ...extra, [at]: text });
+  const { paths, commands } = checkFile(at, text, ground(snapshot));
+  return Object.fromEntries([...paths, ...commands].map((r) => [r.text, r.status]));
+}
+
+describe("paths", () => {
+  const cases: [string, string, string, string][] = [
+    ["a file that exists", "See `src/index.ts`.", "src/index.ts", "ok"],
+    ["a file that is gone", "See `src/old.ts`.", "src/old.ts", "broken"],
+    ["a broken link", "[guide](docs/gone.md)", "docs/gone.md", "broken"],
+    ["a link with an anchor", "[guide](docs/guide.md#top)", "docs/guide.md", "ok"],
+    ["a path with no extension", "See `src/index`.", "src/index", "ok"],
+    ["a path from inside a package", "See `server/app.ts`.", "server/app.ts", "ok"],
+    ["a dynamic route", "See `app/[slug]/page.tsx`.", "app/[slug]/page.tsx", "ok"],
+    ["a line number", "See `src/old.ts:12`.", "src/old.ts", "broken"],
+    ["a file to create", "Create `src/new-thing.ts` first.", "src/new-thing.ts", "unchecked"],
+    ["a placeholder", "Copy `src/path/to/file.ts`.", "src/path/to/file.ts", "unchecked"],
+    ["an ignored folder", "Reports go to `docs/reports/a.html`.", "docs/reports/a.html", "unchecked"],
+    ["a folder that is not here", "Branch from `origin/main`.", "origin/main", "unchecked"],
+    ["a path in a named repository", "Update `Acme/secrets`: `src/keys.ts`.", "src/keys.ts", "unchecked"],
+    ["a path in some other repository", "It is in the charts repo, see `docs/deploy.md`.", "docs/deploy.md", "unchecked"],
+    ["another project's file", "This ports Prettier's `src/main/core.js`.", "src/main/core.js", "unchecked"],
+    ["two bare names", "`docs/engine` is a module.", "docs/engine", "unchecked"],
+    ["a personal settings file", "Put it in `docs/.claude/settings.local.json`.", "docs/.claude/settings.local.json", "unchecked"],
+    ["an owner named just before", "Documented in widgets-enterprise `src/cloud.ts`.", "src/cloud.ts", "unchecked"],
+  ];
+  for (const [name, text, key, status] of cases) it(name, async () => assert.equal((await check(text))[key], status));
+
+  it("uses the table header to tell whose files a row lists", async () => {
+    const table = "| Change | Update in `Acme/secrets` |\n| --- | --- |\n| routes | `src/api.ts` |\n";
+    assert.equal((await check(table))["src/api.ts"], "unchecked");
+  });
+  it("does not look inside a submodule", async () => {
+    assert.equal((await check("See `vendor-lib/src/a.c`.", { "vendor-lib": "" }))["vendor-lib/src/a.c"], "unchecked");
+  });
+  it("skips URLs, globs, scopes and home paths", async () => {
+    assert.deepEqual(await check("`https://a.b/c` `src/**/*.ts` `@acme/ui` `~/x/y` `actions/checkout` `<dir>/x.ts`"), {});
+  });
+});
+
+describe("commands", () => {
+  const cases: [string, string, string][] = [
+    ["npm test", "npm test", "ok"],
+    ["npm run lint:fix", "npm run lint:fix", "ok"],
+    ["npm run typecheck", "npm run typecheck", "broken"],
+    ["pnpm --filter core run bench", "pnpm --filter core run bench", "ok"],
+    ["pnpm install", "pnpm install", "unchecked"],
+    ["pnpm vitest run", "pnpm vitest run", "unchecked"],
+    ["make build", "make build", "ok"],
+    ["make deploy", "make deploy", "broken"],
+    ["just fmt --all", "just fmt --all", "ok"],
+    ["just f x", "just f x", "ok"],
+    ["bash scripts/release.sh", "bash scripts/release.sh", "ok"],
+    ["bash scripts/gone.sh", "bash scripts/gone.sh", "broken"],
+    ["cargo test", "cargo test", "broken"],
+    ["npm run <name>", "npm run <name>", "unchecked"],
+  ];
+  for (const [text, key, status] of cases) it(`${text} is ${status}`, async () => assert.equal((await check(`\`${text}\``))[key], status));
+
+  it("reads shell blocks and skips other languages", async () => {
+    assert.deepEqual(await check("```bash\n$ npm test && npm run nope # why\n```\n```yaml\nnpm run other\n```"), { "npm test": "ok", "npm run nope": "broken" });
+  });
+  it("takes the meaning of a block from the paragraph before it", async () => {
+    const block = "```sh\nbash scripts/gone.sh all\n```";
+    assert.deepEqual(await check(`From an \`acme/tools\` checkout:\n\n${block}`), { "bash scripts/gone.sh all": "unchecked" });
+    assert.deepEqual(await check(`To release:\n\n${block}`), { "bash scripts/gone.sh all": "broken" });
+  });
+  it("does not guess when a Makefile includes others", async () => {
+    assert.equal((await check("`make deploy`", { Makefile: "include common.mk\nbuild:\n" }))["make deploy"], "unchecked");
+  });
+  it("does not guess when a package.json cannot be parsed", async () => {
+    assert.equal((await check("`npm run x`", { "packages/core/package.json": "{" }))["npm run x"], "unchecked");
+  });
+  it("drops environment variables and prompts", () => {
+    assert.deepEqual(splitCommands("$ CI=1 FOO=bar npm run a | tee out; echo done"), [["npm", "run", "a"]]);
+  });
+});

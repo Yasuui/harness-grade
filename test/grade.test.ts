@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { AGENT_IDS, grade, WEIGHTS } from "../src/index.ts";
+import { truthShare } from "../src/grade.ts";
+import { agent, GOOD, gradeFiles, repo } from "./helpers.ts";
+
+describe("grade", () => {
+  it("has weights that add up to 100", () => {
+    assert.equal(Object.values(WEIGHTS).reduce((a, b) => a + b, 0), 100);
+  });
+
+  it("gives a small, true and enforced setup full marks for every agent", async () => {
+    const report = await gradeFiles(GOOD);
+    assert.deepEqual(report.findings, []);
+    assert.deepEqual(report.agents.map((a) => a.score), [100, 100, 100]);
+  });
+
+  it("does not reward the vocabulary of a good file", async () => {
+    // The first version of this tool gave this exact shape 80 points, a B+.
+    const stuffed = [
+      "# AGENTS.md", "## Map", "## Verify", "## Safety",
+      "Always run `npm test`, `npm run lint`, `npm run typecheck` before a pull request.",
+      "Done when acceptance criteria pass. Never commit secrets. Ask first. Use a worktree.",
+      "See `docs/a.md` `docs/b.md` `docs/c.md` `docs/d.md` `src/x.ts`.",
+    ].join("\n");
+    const empty = Object.fromEntries(["docs/z.md", "PLANS.md", "evals/x", ".github/workflows/empty.yml"].map((p) => [p, ""]));
+    const report = await gradeFiles({ "AGENTS.md": stuffed, ...empty });
+    assert.ok(report.score < 40, `scored ${report.score}`);
+    assert.equal(report.letter, "F");
+  });
+
+  it("does not reward a short file that says nothing", async () => {
+    const report = await gradeFiles({ "AGENTS.md": "This is a great project. Write clean code." });
+    assert.ok(report.score <= 25, `scored ${report.score}`);
+    assert.ok(report.findings.some((f) => f.title.startsWith("Nothing in these instructions can be checked")));
+  });
+
+  it("scores a repository with no instructions zero", async () => {
+    const report = await gradeFiles({ "README.md": "# Hi", "package.json": GOOD["package.json"] ?? "" });
+    assert.equal(report.score, 0);
+  });
+
+  it("leaves out an agent that is not set up, unless it was asked for", async () => {
+    const files = { ...GOOD, "CLAUDE.md": GOOD["AGENTS.md"] ?? "" };
+    delete (files as Record<string, string>)["AGENTS.md"];
+    assert.equal((await gradeFiles(files)).score, 100);
+    assert.equal((await gradeFiles(files, ["claude", "codex"])).score, 50);
+  });
+
+  it("is deterministic", async () => {
+    const snapshot = await repo(GOOD);
+    assert.equal(JSON.stringify(grade(snapshot)), JSON.stringify(grade(snapshot)));
+  });
+
+  it("takes points for size only past 200 lines, and reaches zero at 600", async () => {
+    const at = async (lines: number) => {
+      const report = await gradeFiles({ ...GOOD, "AGENTS.md": `${GOOD["AGENTS.md"]}${"- one more rule\n".repeat(lines - 6)}`, "CLAUDE.md": "" });
+      return agent(report, "codex").checks.find((c) => c.id === "lean.size")?.earned;
+    };
+    assert.equal(await at(200), 1);
+    assert.equal(await at(400), 0.5);
+    assert.equal(await at(650), 0);
+  });
+
+  it("notices text that is loaded twice", async () => {
+    const report = await gradeFiles({ ...GOOD, "CLAUDE.md": `${GOOD["AGENTS.md"]}\nOne extra line.`, ".claude/rules/copy.md": GOOD["AGENTS.md"] ?? "" });
+    assert.ok(report.findings.some((f) => f.check === "lean.repeats"));
+  });
+
+  it("knows a CI file without tests from one that runs them", async () => {
+    const share = async (yaml: string) => agent(await gradeFiles({ ...GOOD, ".github/workflows/ci.yml": yaml }), "codex").checks.find((c) => c.id === "verified.ci")?.earned;
+    assert.equal(await share("steps:\n  - run: pnpm test:unit\n"), 1);
+    assert.equal(await share("name: test\nsteps:\n  - run: echo hi\n"), 0.4);
+  });
+
+  it("keeps the truth share between 0 and 1 and never lets a break go free", () => {
+    assert.equal(truthShare(0, 10), 1);
+    assert.equal(truthShare(1, 1000), 0.85);
+    assert.equal(truthShare(10, 10), 0);
+  });
+
+  it("survives hostile file names and contents", async () => {
+    const report = await gradeFiles({
+      ...GOOD, "__proto__": "x", "constructor/AGENTS.md": "`npm run __proto__`", "package.json": '{"scripts":{"__proto__":"x","test":"x","lint":"x"}}',
+      "docs/AGENTS.md": `${"`".repeat(5000)}[${"[".repeat(5000)}](${"(".repeat(5000)}`,
+    });
+    assert.equal(report.agents.length, AGENT_IDS.length);
+  });
+
+  it("stays fast on text built to be slow", async () => {
+    const started = performance.now();
+    await gradeFiles({ ...GOOD, "docs/AGENTS.md": `${"`a ".repeat(60_000)}\n${"[a](".repeat(20_000)}\n${"<!-- ".repeat(20_000)}\n${"in a-".repeat(30_000)}` });
+    assert.ok(performance.now() - started < 3000);
+  });
+});

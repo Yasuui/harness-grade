@@ -12,7 +12,6 @@ import { isInstruction } from "../src/collect.ts";
 import { collect, grade, type RepoSource, type Snapshot } from "../src/index.ts";
 import { Tree } from "../src/paths.ts";
 import { checkFile, ground } from "../src/refs.ts";
-import { again } from "../src/sources/github.ts";
 
 type Entry = { repo: string; commit: string; set: string };
 const file = new URL("../docs/calibration.json", import.meta.url);
@@ -20,6 +19,8 @@ const saved = JSON.parse(readFileSync(file, "utf8")) as { repos: Entry[]; labels
 const pin = process.argv.includes("--pin");
 const cache = process.env["CALIBRATE_DIR"] ?? join(tmpdir(), "harness-grade-calibration");
 mkdirSync(cache, { recursive: true });
+
+const WANTED = ["AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "GEMINI.md", "package.json", "Makefile", "makefile", "GNUmakefile", "justfile", "Justfile", ".justfile", "/.gitignore", "/.claude/", "/.agents/rules/", "/.agent/rules/", "/.github/workflows/", "/.gitlab-ci.yml", "/.circleci/"];
 
 function git(dir: string, ...args: string[]): string {
   return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", maxBuffer: 512 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
@@ -30,6 +31,9 @@ function open(entry: Entry): RepoSource {
   if (!existsSync(dir)) execFileSync("git", ["clone", "-q", "--depth", "1", "--filter=blob:none", "--no-checkout", `https://github.com/${entry.repo}`, dir]);
   if (pin) entry.commit = git(dir, "rev-parse", "HEAD").trim();
   else if (git(dir, "rev-parse", "HEAD").trim() !== entry.commit) git(dir, "fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", entry.commit);
+  // A sparse checkout fetches every file the rubric can read in one request.
+  git(dir, "sparse-checkout", "set", "--no-cone", ...WANTED);
+  git(dir, "checkout", "-q", "--force", entry.commit);
   const paths: string[] = [];
   const linkPaths = new Set<string>();
   for (const row of git(dir, "ls-tree", "-r", "-z", entry.commit).split("\0")) {
@@ -41,15 +45,9 @@ function open(entry: Entry): RepoSource {
   return {
     label: entry.repo, url: `https://github.com/${entry.repo}`, commit: entry.commit, paths: paths.sort(), linkPaths,
     async read(path) {
-      // Raw files instead of `git show`, which would fetch the blobs of a partial clone one at a time.
-      const copy = join(cache, "raw", entry.commit, encodeURIComponent(path).slice(-200));
-      if (existsSync(copy)) return readFileSync(copy, "utf8");
-      const res = await again(() => fetch(`https://raw.githubusercontent.com/${entry.repo}/${entry.commit}/${path.split("/").map(encodeURIComponent).join("/")}`));
-      if (!res.ok) throw new Error(`${entry.repo} ${path}: status ${res.status}`);
-      const text = await res.text();
-      mkdirSync(join(cache, "raw", entry.commit), { recursive: true });
-      writeFileSync(copy, text);
-      return text;
+      const copy = join(dir, path);
+      if (linkPaths.has(path) || !existsSync(copy)) return git(dir, "show", `${entry.commit}:${path}`);
+      return readFileSync(copy, "utf8");
     },
   };
 }
