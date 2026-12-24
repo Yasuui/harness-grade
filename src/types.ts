@@ -111,11 +111,11 @@ export type Report = {
   agents: AgentReport[];
   /** Findings merged across agents, worst first. */
   findings: (Finding & { agents: AgentId[] })[];
-  /** Broken references in files that only load on demand. Reported, not scored. */
+  /** Worth a look, but not scored: paths that are absent without proof, and breaks in files that load on demand. */
   elsewhere: Finding[];
   counts: {
-    paths: { ok: number; broken: number; unchecked: number };
-    commands: { ok: number; broken: number; unchecked: number };
+    paths: Record<"ok" | "broken" | "suspect" | "unchecked", number>;
+    commands: Record<"ok" | "broken" | "suspect" | "unchecked", number>;
   };
   /** Limits on this particular run, in plain words. */
   limits: string[];

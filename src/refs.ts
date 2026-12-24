@@ -6,10 +6,11 @@ import type { Snapshot } from "./types.ts";
 /**
  * Compares what an instruction file says with what is in the repository.
  *
- * The rule for this module: a wrong "broken" is worse than a missed one. Anything ambiguous is
- * counted as unchecked and left out of the score.
+ * The rule for this module: a wrong "broken" is worse than a missed one. "broken" needs proof: a dead
+ * link, a script nobody defines, or a file that now lives somewhere else. A path in inline code that is
+ * simply absent is "suspect". It is shown, but it costs nothing. Anything ambiguous is "unchecked".
  */
-export type RefStatus = "ok" | "broken" | "unchecked";
+export type RefStatus = "ok" | "broken" | "suspect" | "unchecked";
 
 export type Ref = {
   kind: "path" | "command";
@@ -19,6 +20,8 @@ export type Ref = {
   file: string;
   line: number;
   why?: string;
+  /** Where the file is now, when it moved. */
+  now?: string;
 };
 
 export type Command = Ref & { kind: "command"; tests: boolean; checks: boolean };
@@ -29,7 +32,7 @@ const GENERATED = new Set([
   "dist", "build", "out", "node_modules", ".next", ".nuxt", "coverage", "target", "tmp", "temp", ".venv", "venv",
   "__pycache__", ".cache", "logs", "log", ".turbo", ".git", "artifacts", "output", "generated", "screenshots", "reports", "test-results", "playwright-report",
 ]);
-const PLACEHOLDER = /(^|[/._-])(path\/to|foo|bar|baz|qux|your|my|example|examples?-|some|xxx+|name|filename|new)([/._-]|$)|YYYY|NNN|0000|[A-Z]{2,}_[A-Z]+|\.\.\./i;
+const PLACEHOLDER = /(^|[/._-])(path\/to|foo|bar|baz|qux|your|my|example|examples?-|some|xxx+|name|filename|new|xx|x)([/._-]|$)|YYYY|NNN|0000|[A-Z]{2,}_[A-Z]+|\.\.\./i;
 const HEDGED =
   /\b(create[sd]?|creating|add (a|an|new)|adding|generat\w+|writes? (to|a|an)|written to|output\w*|emit\w*|saved? (to|as|in)|e\.g\.|example|for instance|such as|new file|rename[sd]?|remov\w+|delet\w+|deprecated|legacy|former\w*|previous\w*|used to|no longer|(does|do|did) not exist|(doesn|don|didn)['’]t exist|must not exist|instead of|gitignored?|git-ignored|ignored|untracked|optional\w*|if (it is |it's )?(present|it exists|exists|available)|when present|would|private|locally|local-only)\b/i;
 /** Words that say the paths nearby belong to some other repository or package. */
@@ -57,7 +60,7 @@ function isIgnored(path: string, names: Set<string>): boolean {
 
 /** Turns a token into a path worth looking up, or null when it is not one. */
 export function pathCandidate(raw: string): string | null {
-  let text = raw.replace(/[#?].*$/, "").replace(/:\d+(?:[-:]\d+)*$/, "").replace(/[.,;:]+$/, "");
+  let text = raw.replace(/[#?].*$/, "").replace(/:\d+(?:[-:]\d+)*$/, "").replace(/(\.\w+):[A-Za-z_]\w*$/, "$1").replace(/[.,;:]+$/, "");
   if (text.startsWith("./")) text = text.slice(2);
   try {
     text = decodeURIComponent(text);
@@ -66,7 +69,7 @@ export function pathCandidate(raw: string): string | null {
   }
   if (!text || text.length > 300) return null;
   if (/[\s*{}<>$|…%\\=,"'!^&;]/.test(text) || text.includes("//") || text.includes("://")) return null;
-  if (/^(\.\.|actions\/)/.test(text) && !raw.includes(".md")) return null; // GitHub Actions, and paths relative to some other file.
+  if (/^actions\//.test(text)) return null; // GitHub Actions, not folders.
   if (/^[/~@+-]/.test(text) || /^[\w.-]+:/.test(text)) return null;
   // Brackets and parentheses are fine as whole route segments, as in app/[slug]/(group)/page.tsx.
   if (text.split("/").some((part) => /[[\]()]/.test(part) && !/^[\w.-]*(\[[\w.-]+\]+|\([\w.-]+\))[\w.-]*$/.test(part))) return null;
@@ -105,7 +108,24 @@ function lookUp(candidate: string, look: Look, strict: boolean): RefStatus {
     const cut = p.length - clean.length + first.length;
     return tree.dirs.has(p.slice(0, cut));
   });
-  return anchored ? "broken" : "unchecked";
+  return anchored ? "suspect" : "unchecked";
+}
+
+const COMMON_NAME = /^(index|main|mod|lib|page|layout|route|readme|types?|utils?|helpers?|constants?|config|settings|common|shared|core|api|app|src|test|tests|docs|server|client|cloud|package)(\.|$)/i;
+
+/** Where a missing file or folder lives now, when its name is distinctive enough to be sure. */
+function movedTo(candidate: string, dir: string, tree: Tree): string | null {
+  const name = baseOf(candidate.replace(/\/+$/, ""));
+  if (COMMON_NAME.test(name) || name.length < 4) return null;
+  const isFile = /\.[a-z]\w*$/i.test(name) && !candidate.endsWith("/");
+  const found = isFile || !candidate.endsWith("/")
+    ? tree.find((p) => baseOf(p) === name || (!isFile && EXTENSIONS.some((ext) => baseOf(p) === name + ext)))
+    : [...tree.dirs].filter((d) => baseOf(d) === name);
+  // Prefer the package the instructions are in, then settle only for a single answer.
+  const scope = dir.split("/").slice(0, 3).join("/");
+  const near = found.filter((p) => scope && p.startsWith(`${scope}/`));
+  const best = near.length ? near : found;
+  return best.length === 1 ? (best[0] ?? null) : null;
 }
 
 /** Scripts, make targets and just recipes that the repository defines. */
@@ -218,7 +238,7 @@ function judge(words: string[], tasks: Tasks, look: Look): Verdict {
     const candidate = pathCandidate(script);
     if (!candidate || PLACEHOLDER.test(candidate) || (!candidate.includes("/") && !tool.startsWith("./"))) return { status: "unchecked" };
     const status = lookUp(candidate, look, tool.startsWith("./"));
-    return status === "broken" ? { status, why: `${candidate} is not in the repository` } : { status };
+    return status === "broken" || status === "suspect" ? { status, why: `${candidate} is not in the repository` } : { status };
   }
 
   const need = NEEDS[tool];
@@ -257,7 +277,7 @@ function around(lines: string[], line: number): string {
   let end = line;
   while (end > 1 && isFenced(lines, end)) end--;
   if (end !== line) {
-    end--;
+    end--; // The line that opens the block.
     while (end > 1 && !(lines[end - 1] ?? "").trim()) end--;
   }
   let top = end - 1;
@@ -290,11 +310,16 @@ export function checkFile(path: string, text: string, { tree, ignored, tasks }: 
 
   const addPath = (token: Token, candidate: string, strict: boolean) => {
     let status = lookUp(candidate, look, strict);
-    if (status === "broken") {
+    let now: string | null = null;
+    if (status === "broken" || status === "suspect") {
       const close = `${lines[token.line - 2] ?? ""} ${lines[token.line - 1] ?? ""}`;
       if (PLACEHOLDER.test(candidate) || (token.kind !== "link" && (HEDGED.test(close) || namesOtherRepo(around(lines, token.line), token.text, tree)))) status = "unchecked";
+      else {
+        now = movedTo(candidate, look.dir, tree);
+        if (now) status = "broken";
+      }
     }
-    if (!paths.has(candidate)) paths.set(candidate, { kind: "path", status, text: candidate, file: path, line: token.line, ...(status === "broken" ? { why: "not in the repository" } : {}) });
+    if (!paths.has(candidate)) paths.set(candidate, { kind: "path", status, text: candidate, file: path, line: token.line, ...(now ? { why: `moved to ${now}`, now } : status === "broken" || status === "suspect" ? { why: "not in the repository" } : {}) });
   };
 
   for (const token of tokens) {
@@ -308,7 +333,7 @@ export function checkFile(path: string, text: string, { tree, ignored, tasks }: 
         const said = words.join(" ");
         if (commands.has(said)) continue;
         let { status, why } = judge(words, tasks, look);
-        if (status === "broken" && (HEDGED.test(lines[token.line - 1] ?? "") || namesOtherRepo(around(lines, token.line), said, tree))) [status, why] = ["unchecked", undefined];
+        if ((status === "broken" || status === "suspect") && (HEDGED.test(lines[token.line - 1] ?? "") || namesOtherRepo(around(lines, token.line), said, tree))) [status, why] = ["unchecked", undefined];
         commands.set(said, {
           kind: "command", status, text: said, file: path, line: token.line, ...(why ? { why } : {}),
           tests: TEST_WORD.test(said), checks: CHECK_WORD.test(said),
@@ -323,6 +348,7 @@ export function checkFile(path: string, text: string, { tree, ignored, tasks }: 
     }
     if (token.kind === "span" && !token.text.includes("/")) continue;
     if (token.kind === "link" && /^(#|[a-z][a-z+.-]*:)/i.test(token.text)) continue;
+    if (token.kind === "span" && token.text.startsWith("..")) continue; // Relative to some other file.
     const candidate = pathCandidate(token.text);
     if (candidate) addPath(token, candidate, token.kind === "link");
   }

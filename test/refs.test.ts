@@ -19,13 +19,15 @@ async function check(text: string, extra: Record<string, string> = {}, at = "AGE
 describe("paths", () => {
   const cases: [string, string, string, string][] = [
     ["a file that exists", "See `src/index.ts`.", "src/index.ts", "ok"],
-    ["a file that is gone", "See `src/old.ts`.", "src/old.ts", "broken"],
+    ["a file that is gone", "See `src/old.ts`.", "src/old.ts", "suspect"],
+    ["a file that moved", "See `src/guide.md`.", "src/guide.md", "broken"],
+    ["a symbol in a file", "See `src/index.ts:createApp`.", "src/index.ts", "ok"],
     ["a broken link", "[guide](docs/gone.md)", "docs/gone.md", "broken"],
     ["a link with an anchor", "[guide](docs/guide.md#top)", "docs/guide.md", "ok"],
     ["a path with no extension", "See `src/index`.", "src/index", "ok"],
     ["a path from inside a package", "See `server/app.ts`.", "server/app.ts", "ok"],
     ["a dynamic route", "See `app/[slug]/page.tsx`.", "app/[slug]/page.tsx", "ok"],
-    ["a line number", "See `src/old.ts:12`.", "src/old.ts", "broken"],
+    ["a line number", "See `src/old.ts:12`.", "src/old.ts", "suspect"],
     ["a file to create", "Create `src/new-thing.ts` first.", "src/new-thing.ts", "unchecked"],
     ["a placeholder", "Copy `src/path/to/file.ts`.", "src/path/to/file.ts", "unchecked"],
     ["an ignored folder", "Reports go to `docs/reports/a.html`.", "docs/reports/a.html", "unchecked"],
@@ -39,6 +41,10 @@ describe("paths", () => {
   ];
   for (const [name, text, key, status] of cases) it(name, async () => assert.equal((await check(text))[key], status));
 
+  it("says where a moved file went", async () => {
+    const snapshot = await repo({ ...FILES, "AGENTS.md": "See `src/guide.md`." });
+    assert.equal(checkFile("AGENTS.md", "See `src/guide.md`.", ground(snapshot)).paths[0]?.now, "docs/guide.md");
+  });
   it("uses the table header to tell whose files a row lists", async () => {
     const table = "| Change | Update in `Acme/secrets` |\n| --- | --- |\n| routes | `src/api.ts` |\n";
     assert.equal((await check(table))["src/api.ts"], "unchecked");
@@ -64,7 +70,7 @@ describe("commands", () => {
     ["just fmt --all", "just fmt --all", "ok"],
     ["just f x", "just f x", "ok"],
     ["bash scripts/release.sh", "bash scripts/release.sh", "ok"],
-    ["bash scripts/gone.sh", "bash scripts/gone.sh", "broken"],
+    ["bash scripts/gone.sh", "bash scripts/gone.sh", "suspect"],
     ["cargo test", "cargo test", "broken"],
     ["npm run <name>", "npm run <name>", "unchecked"],
   ];
@@ -75,8 +81,8 @@ describe("commands", () => {
   });
   it("takes the meaning of a block from the paragraph before it", async () => {
     const block = "```sh\nbash scripts/gone.sh all\n```";
-    assert.deepEqual(await check(`From an \`acme/tools\` checkout:\n\n${block}`), { "bash scripts/gone.sh all": "unchecked" });
-    assert.deepEqual(await check(`To release:\n\n${block}`), { "bash scripts/gone.sh all": "broken" });
+    assert.equal((await check(`From an \`acme/tools\` checkout:\n\n${block}`))["bash scripts/gone.sh all"], "unchecked");
+    assert.equal((await check(`To release:\n\n${block}`))["bash scripts/gone.sh all"], "suspect");
   });
   it("does not guess when a Makefile includes others", async () => {
     assert.equal((await check("`make deploy`", { Makefile: "include common.mk\nbuild:\n" }))["make deploy"], "unchecked");

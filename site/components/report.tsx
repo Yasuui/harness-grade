@@ -103,7 +103,7 @@ export function ReportView({ report }: { report: Report }) {
         )}
         {report.elsewhere.length > 0 && (
           <details className="foot-note">
-            <summary>{count(report.elsewhere.length, "broken reference")} in files that load later (not scored)</summary>
+            <summary>{count(report.elsewhere.length, "more reference")} worth a look (not scored)</summary>
             <ul className="marks">{report.elsewhere.slice(0, 40).map((f, i) => <Mark key={i} report={report} item={{ ...f, agents: report.agents.map((a) => a.agent) }} />)}</ul>
           </details>
         )}

@@ -69,7 +69,7 @@ function deletions(snapshot: Snapshot): { caught: number; tried: number } {
       if (left.length === snapshot.paths.length || !left.includes(file)) continue;
       tried++;
       const after = checkFile(file, text, { ...whole, tree: new Tree(left) }).paths.find((r) => r.text === ref.text);
-      if (after?.status === "broken") caught++;
+      if (after?.status === "broken" || after?.status === "suspect") caught++;
     }
   }
   return { caught, tried };
@@ -83,6 +83,11 @@ for (const entry of saved.repos) {
   if (only && entry.repo !== only && entry.set !== only) continue;
   const snapshot = await collect(open(entry));
   const report = grade(snapshot);
+  const known = ground(snapshot);
+  const suspects = new Set([...snapshot.files].filter(([p]) => isInstruction(p)).flatMap(([p, text]) => {
+    const found = checkFile(p, text, known);
+    return [...found.paths, ...found.commands].filter((r) => r.status === "suspect").map((r) => `${r.file}:${r.line}`);
+  }));
   if (process.argv.includes("--recall")) {
     const { caught, tried } = deletions(snapshot);
     recall.caught += caught;
@@ -90,7 +95,7 @@ for (const entry of saved.repos) {
   }
   const { paths, commands } = report.counts;
   rows.push([entry.repo, entry.commit.slice(0, 7), `${report.letter} ${report.score}`, ...report.agents.map((a) => a.score), paths.ok + paths.broken, paths.broken, commands.ok + commands.broken, commands.broken, paths.unchecked + commands.unchecked].join("\t"));
-  for (const f of [...report.findings, ...report.elsewhere]) {
+  for (const f of [...report.findings, ...report.elsewhere.filter((e) => process.argv.includes("--suspects") || !suspects.has(`${e.file}:${e.line}`))]) {
     if (f.check.startsWith("true.") && f.line) refs.push({ key: `${entry.repo} ${f.file}:${f.line} ${f.title.split(": ")[0]}`, excerpt: f.excerpt ?? "" });
   }
 }

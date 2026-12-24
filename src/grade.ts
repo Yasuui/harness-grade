@@ -123,7 +123,7 @@ function enforcedCheck(snapshot: Snapshot): CheckResult {
 }
 
 function truth(id: "true.paths" | "true.commands", all: Ref[], ctx: Context): CheckResult {
-  const checked = all.filter((r) => r.status !== "unchecked");
+  const checked = all.filter((r) => r.status === "ok" || r.status === "broken");
   const broken = checked.filter((r) => r.status === "broken");
   const noun = id === "true.paths" ? "path" : "command";
   if (!checked.length) return { id, earned: null, note: `No ${noun} that could be checked.`, findings: [] };
@@ -133,7 +133,7 @@ function truth(id: "true.paths" | "true.commands", all: Ref[], ctx: Context): Ch
     note: `${checked.length - broken.length} of ${checked.length} ${noun}s exist.`,
     findings: broken.map((r) => ({
       check: id, level: "fail", title: `${r.text}: ${r.why ?? "not found"}`, file: r.file, line: r.line, excerpt: ctx.excerpt(r.file, r.line),
-      fix: noun === "path" ? "Point it at the current location, or delete the line." : "Name a command that exists, or delete the line.",
+      fix: r.now ? `Change it to ${r.now}.` : noun === "path" ? "Point it at the current location, or delete the line." : "Name a command that exists, or delete the line.",
       source: "openai-harness",
     })),
   };
@@ -184,7 +184,7 @@ function gradeAgent(agent: AgentId, ctx: Context): AgentReport {
     load.lines > FULL_LINES ? [{ level: size < 0.5 ? "fail" : "warn", title: `${load.lines} lines load on every run`, ...(files[0] ? { file: files[0] } : {}), fix: `Aim for under ${FULL_LINES}. Move detail to linked docs, path-scoped rules or skills.`, source: "claude-memory" }] : []);
   checks.push(repeats(load, ctx, useful));
 
-  const known = refs.flatMap((r) => r.commands).filter((c) => c.status !== "broken");
+  const known = refs.flatMap((r) => r.commands).filter((c) => c.status !== "broken" && c.status !== "suspect");
   const test = known.find((c) => c.tests);
   const check = known.find((c) => c.checks && c !== test) ?? known.find((c) => c.checks);
   add("verified.test", test ? 1 : 0, test ? `Names ${test.text}.` : "No working test command.",
@@ -296,13 +296,13 @@ export function grade(snapshot: Snapshot, options: GradeOptions = {}): Report {
 
   const scored = new Set(agents.flatMap((a) => a.load.loaded.map((f) => followLink(snapshot, f.path))));
   const elsewhere: Finding[] = [];
-  const counts = { paths: { ok: 0, broken: 0, unchecked: 0 }, commands: { ok: 0, broken: 0, unchecked: 0 } };
+  const counts = { paths: { ok: 0, broken: 0, suspect: 0, unchecked: 0 }, commands: { ok: 0, broken: 0, suspect: 0, unchecked: 0 } };
   for (const [file, found] of refs) {
     if (!scored.has(file) && !isInstruction(file)) continue;
     for (const ref of [...found.paths, ...found.commands]) {
       counts[ref.kind === "path" ? "paths" : "commands"][ref.status]++;
-      if (ref.status === "broken" && !scored.has(file)) {
-        elsewhere.push({ check: ref.kind === "path" ? "true.paths" : "true.commands", level: "warn", title: `${ref.text}: ${ref.why ?? "not found"}`, file, line: ref.line, excerpt: ctx.excerpt(file, ref.line), fix: "Fix or delete the line." });
+      if (ref.status === "suspect" || (ref.status === "broken" && !scored.has(file))) {
+        elsewhere.push({ check: ref.kind === "path" ? "true.paths" : "true.commands", level: "warn", title: `${ref.text}: ${ref.why ?? "not found"}`, file, line: ref.line, excerpt: ctx.excerpt(file, ref.line), fix: ref.now ? `Change it to ${ref.now}.` : "Check it. If it is gone, delete the line." });
       }
     }
   }

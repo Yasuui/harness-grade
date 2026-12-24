@@ -3,282 +3,462 @@
     {
       "repo": "openai/codex",
       "commit": "c38deaad741577294d6fc4769532ec6c3d07dc79",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "vercel/next.js",
       "commit": "f4e2a0146342763467ae273d4413cf6896e30f71",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "anthropics/claude-code",
       "commit": "ff48a07d3757af172f872b73df0d97143f0330d9",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "openai/openai-agents-python",
       "commit": "3c5389f6b8a0e230aee19057358ab4b251133c25",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "vercel/ai",
       "commit": "f4c3032cce263d949347549d5e4d0404d63e91c5",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "modelcontextprotocol/typescript-sdk",
       "commit": "09a097deb995baa66467bf044d21b62c1f9a0eef",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "apache/airflow",
       "commit": "43ad991e894fa912893a9a09df6346122cec5732",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "supabase/supabase",
       "commit": "2bf71395751145a14768f871608816fbf0c554b3",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "cloudflare/workers-sdk",
       "commit": "f6b0459f8873115869248c14c3f6e3ddee627322",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "langchain-ai/langchain",
       "commit": "5abfa68b15867ecdec53418d0234bfcf88245d6f",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "astral-sh/uv",
       "commit": "26bb5c78b06c26b55bf29f766eeb5ab703ad0f1d",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "biomejs/biome",
       "commit": "fe187124fb362f8e52a74609199a9f3b736f55ec",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "mattpocock/skills",
       "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "PostHog/posthog",
       "commit": "91bf421c3992a75773e7b2a5194978f76b57fa22",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "zed-industries/zed",
       "commit": "61d40031a8a0ff4e5ed3cdecdcdc406c4a4336c5",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "microsoft/playwright",
       "commit": "2f0ecd695e14ee0ea228030fe382326150d27805",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "pydantic/pydantic-ai",
       "commit": "579fd6f966e470249c1a68bc4a12d94c38f9178c",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "getsentry/sentry",
       "commit": "4c884da3c500b59a08d340c59852d79d36234a8b",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "n8n-io/n8n",
       "commit": "8761c77bcceff50cbb0de88d13b570a4f17c4b2e",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "mastra-ai/mastra",
       "commit": "721723313fc6cbbfd07112e0a5776a66d67ce088",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "elastic/kibana",
       "commit": "5818f53afeff739e40b340e33dbf15ca5d2fdc6f",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "grafana/grafana",
       "commit": "9ed305cc97c4c1f18fb24ed70b861ed1dd8cfd8d",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "calcom/cal.com",
       "commit": "ae027bb70e694e2d2c44569f398d6cbcee0389b1",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "oven-sh/bun",
       "commit": "f4d77acea0cafb126149762d7b155707ac7d99ec",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "huggingface/transformers",
       "commit": "00e4be20f41392d7a48f816d74d3ca75abdbfe67",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "temporalio/temporal",
       "commit": "3d5633b060526deb3c357ed5158a7518b1004c45",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "electron/electron",
       "commit": "54b8578b4db6f629df14f2ee884235863ef710c8",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "home-assistant/core",
       "commit": "29df86d38192ac61036682be041ad4151dbd59d6",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "expo/expo",
       "commit": "91528baad16bc6a0f30fae7947143c6ba01a5a7d",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "withastro/astro",
       "commit": "828cedfc8053dff8adc671cd2b62734de5cfa228",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "browser-use/browser-use",
       "commit": "68dd14f0b5203a086dac0f50acee6b3322e4bd7f",
-      "set": "tune"
+      "set": "tuned"
     },
     {
       "repo": "facebook/react",
       "commit": "599f5cd016e136d27f191af4312be13d20284397",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "vercel/turborepo",
       "commit": "e012a11861b1f641192938ddf48cfecba04d605f",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "denoland/deno",
       "commit": "6f5e8eb1a04c12ef91d19ae31d4e1bd148302392",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "pytorch/pytorch",
       "commit": "b31190c6649f7fc4eae319ce660618b44cdeb6b6",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "dagster-io/dagster",
       "commit": "23a6e44cd7c661708ba69044b86fc8af59edff3a",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "RooCodeInc/Roo-Code",
       "commit": "b867ec9145750d0ae1ff7f02d35406e9bf2a0b16",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "block/goose",
       "commit": "bdaead165409117679e8b6b9e127a6b66ea3b8ea",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "prisma/prisma",
       "commit": "59c9dc0cb90b60a82a4232c7ccd57be5fa67318c",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "appsmithorg/appsmith",
       "commit": "5b4c5aa95c1f212468cc958b2fb2edeae4adc124",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "metabase/metabase",
       "commit": "21c111562ef33b149748c1442751e6f9b81a4a67",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "lobehub/lobe-chat",
       "commit": "7eceabda169d9eb6fef4b3db15c4ec76c9e6dc4e",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "remotion-dev/remotion",
       "commit": "455b9cc2ed933e8acc85f79c02adf0abcd83dd67",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "Effect-TS/effect",
       "commit": "dae59779ac627a6c5ba76f1f6e9a5977d52aa2ac",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "payloadcms/payload",
       "commit": "c3bb921197a77055b2870b1f63206c935adb3893",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "triggerdotdev/trigger.dev",
       "commit": "33ff850594f22d5bb0303c45cc9a5be500c6e039",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "medusajs/medusa",
       "commit": "dff0816f9a69065605d7b7d8381b5215eb091072",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "directus/directus",
       "commit": "7ef25318fc81c6d713b03e8ba2cc78ee1989facf",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "apache/superset",
       "commit": "7eb3c744a422ca1dd6604cfe123f6cc4d17f873c",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "strands-agents/sdk-python",
       "commit": "d6fa718a53526f8ee96624f2cd4eaabf3c7b6ec1",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "openclaw/openclaw",
       "commit": "431b461f2fe8c6d8fc3fd83743355363c78c4ebf",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "All-Hands-AI/OpenHands",
       "commit": "1c8c6af540273c37ba3d576f98e2f6e8802b894c",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "continuedev/continue",
       "commit": "5522c6f44ca0ac3528b37244818fbfa39b5af470",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "ghostty-org/ghostty",
       "commit": "3b9972e41e7644502d808d324c3ba61697d490cd",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "nrwl/nx",
       "commit": "89aa2d664d3d83dade04272cc65e5a58eca74cdc",
-      "set": "held-out"
+      "set": "tuned"
     },
     {
       "repo": "resend/react-email",
       "commit": "dbb4093a3693f80acd9335c500f2948eb09643af",
-      "set": "held-out"
+      "set": "tuned"
+    },
+    {
+      "repo": "microsoft/vscode",
+      "commit": "1e006e43601fb480563f8963045818048b153eb5",
+      "set": "final"
+    },
+    {
+      "repo": "microsoft/TypeScript",
+      "commit": "89f33179f4362995cc4a9d523e49493f52127b31",
+      "set": "final"
+    },
+    {
+      "repo": "facebook/react-native",
+      "commit": "4434b247a55f7e318e062167da23373a0708320a",
+      "set": "final"
+    },
+    {
+      "repo": "angular/angular",
+      "commit": "70ea353a47673476d46724308220a7db1747e77d",
+      "set": "final"
+    },
+    {
+      "repo": "sveltejs/kit",
+      "commit": "de9b4a19ba3dc29880ddd432fb5c1eff24709c79",
+      "set": "final"
+    },
+    {
+      "repo": "nuxt/nuxt",
+      "commit": "7e4d531c3348d043b05d70d808cf406cc311f8b7",
+      "set": "final"
+    },
+    {
+      "repo": "gradio-app/gradio",
+      "commit": "9482133f6e64dfa87af9af30e16c01a877c60395",
+      "set": "final"
+    },
+    {
+      "repo": "streamlit/streamlit",
+      "commit": "c4e675bdfd1ffd1ab0e17d0ebb96e5448098e696",
+      "set": "final"
+    },
+    {
+      "repo": "ray-project/ray",
+      "commit": "ed36ccdf82fc9afb65bef4b41193b5608a8cd428",
+      "set": "final"
+    },
+    {
+      "repo": "run-llama/llama_index",
+      "commit": "84453fa82764fb8053e4ab9e32d68be486f1230d",
+      "set": "final"
+    },
+    {
+      "repo": "crewAIInc/crewAI",
+      "commit": "80b769d746105c3d593f7cdc0c94446d626dbb5e",
+      "set": "final"
+    },
+    {
+      "repo": "Comfy-Org/ComfyUI_frontend",
+      "commit": "674e4d64a3d12e1973ed91b49a201d1b11ec2a81",
+      "set": "final"
+    },
+    {
+      "repo": "ollama/ollama",
+      "commit": "e26e8ad74e547a85e3c723c7410cee2ffe87cedf",
+      "set": "final"
+    },
+    {
+      "repo": "vllm-project/vllm",
+      "commit": "835655410c916dad6d6823235ba3eb0802d1b8b9",
+      "set": "final"
+    },
+    {
+      "repo": "tldraw/tldraw",
+      "commit": "4ef85f2787670b6eaaf5e4f94786dac1bac9bd93",
+      "set": "final"
+    },
+    {
+      "repo": "excalidraw/excalidraw",
+      "commit": "c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c",
+      "set": "final"
+    },
+    {
+      "repo": "twentyhq/twenty",
+      "commit": "3bb2b9ada625b980fe814b4db30d65e43e9243b1",
+      "set": "final"
+    },
+    {
+      "repo": "novuhq/novu",
+      "commit": "e23950204388dda93cce071a9160dc2f2b5c86c7",
+      "set": "final"
+    },
+    {
+      "repo": "hoppscotch/hoppscotch",
+      "commit": "f690151d3f262c97305f87ddf141c6c39699b21e",
+      "set": "final"
+    },
+    {
+      "repo": "documenso/documenso",
+      "commit": "1af80278910157ec04783552cfeafd2ce017fbad",
+      "set": "final"
+    },
+    {
+      "repo": "formbricks/formbricks",
+      "commit": "e92872ebb847c593989710a51a38a2c4230981a3",
+      "set": "final"
+    },
+    {
+      "repo": "dubinc/dub",
+      "commit": "d491d094ff6d0285916338ce9df27a21690df4e8",
+      "set": "final"
+    },
+    {
+      "repo": "immich-app/immich",
+      "commit": "85f70ad871b60e01142c2cb24b626e4c8292b557",
+      "set": "final"
+    },
+    {
+      "repo": "gitbutlerapp/gitbutler",
+      "commit": "1291572d9f23aeb0e7118219bdf8387cad4edbad",
+      "set": "final"
+    },
+    {
+      "repo": "tauri-apps/tauri",
+      "commit": "3da58562fd5bf671610d2d71d169665b44710498",
+      "set": "final"
+    },
+    {
+      "repo": "bevyengine/bevy",
+      "commit": "d2fc31555b83946e641488450dc06eb7e3c47538",
+      "set": "final"
+    },
+    {
+      "repo": "pola-rs/polars",
+      "commit": "cc3b436e4633108cb1506eeeabe22e032240ebd9",
+      "set": "final"
+    },
+    {
+      "repo": "ClickHouse/ClickHouse",
+      "commit": "bd249a863136db0c32475f756eb3c60abfd11067",
+      "set": "final"
+    },
+    {
+      "repo": "argoproj/argo-cd",
+      "commit": "8b70a2aa0583a2d9deec4bdc4dfc4d2a2dec2237",
+      "set": "final"
+    },
+    {
+      "repo": "refinedev/refine",
+      "commit": "2352eb5b6539e2f39ad9aef652279ad1dcf2c467",
+      "set": "final"
+    },
+    {
+      "repo": "langfuse/langfuse",
+      "commit": "55f7e1053b71db24a712d01f58a1ace1cd9585d0",
+      "set": "final"
+    },
+    {
+      "repo": "infiniflow/ragflow",
+      "commit": "9f9262006201dd4d53ee414cdd36c98917c48af0",
+      "set": "final"
+    },
+    {
+      "repo": "langgenius/dify",
+      "commit": "e99325792a76bbd1af3ef5acf23378abf510e5c6",
+      "set": "final"
+    },
+    {
+      "repo": "open-webui/open-webui",
+      "commit": "8f8ff29b4c6e869049ccc915b2d73ab5ff3f03d4",
+      "set": "final"
+    },
+    {
+      "repo": "spring-projects/spring-ai",
+      "commit": "5108ce58ca0295e3c0d6bf77ec6f5e5b26a850fc",
+      "set": "final"
+    },
+    {
+      "repo": "QwenLM/qwen-code",
+      "commit": "1199ed4526769a3e5185b3c684b7a59d3c131b80",
+      "set": "final"
     }
   ],
   "labels": {}

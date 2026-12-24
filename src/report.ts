@@ -32,7 +32,7 @@ export function toText(report: Report, options: { color?: boolean; all?: boolean
   if (shown.length < report.findings.length) out.push(`    and ${report.findings.length - shown.length} more. Use --all to see them.`);
   if (!report.findings.length) out.push("", "  Nothing to fix.");
   if (report.elsewhere.length) {
-    out.push("", `  ${report.elsewhere.length} broken reference${report.elsewhere.length === 1 ? "" : "s"} in files that load on demand (not scored)`);
+    out.push("", `  ${report.elsewhere.length} more reference${report.elsewhere.length === 1 ? "" : "s"} worth a look (not scored)`);
     for (const f of options.all ? report.elsewhere : report.elsewhere.slice(0, 4)) out.push(paint("2", `      ${plain(at(f))}  ${plain(f.title)}`));
   }
   const { paths, commands } = report.counts;
@@ -73,7 +73,7 @@ export function toMarkdown(report: Report): string {
   for (const f of report.findings.slice(0, 40)) {
     out.push(`- ${f.level === "fail" ? "**Fail**" : "Warn"} ${code(f.title)}${f.file ? ` in ${code(at(f))}` : ""}. ${plain(f.fix)}${f.source ? ` ([source](${CITATIONS[f.source].url}))` : ""}`);
   }
-  if (report.elsewhere.length) out.push("", `${report.elsewhere.length} more broken references are in files that only load on demand. They are not scored.`);
+  if (report.elsewhere.length) out.push("", `${report.elsewhere.length} more reference${report.elsewhere.length === 1 ? " is" : "s are"} worth a look and not scored.`);
   if (report.limits.length) out.push("", ...report.limits.map((l) => `Note: ${plain(l)}`));
   return `${out.join("\n")}\n`;
 }
