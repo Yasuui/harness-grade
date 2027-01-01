@@ -11,8 +11,8 @@
     "example": "node scripts/example.ts"
   },
   "dependencies": {
-    "@fontsource-variable/martian-mono": "^5.3.1",
-    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
+    "@fontsource-variable/martian-mono": "^6.0.2",
+    "@fontsource-variable/schibsted-grotesk": "^6.0.1",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
